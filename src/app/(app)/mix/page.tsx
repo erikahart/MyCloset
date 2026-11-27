@@ -1,22 +1,49 @@
 "use client";
+import "@fontsource/pixelify-sans/500.css";
+import "@fontsource/pixelify-sans/700.css";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { photoUrl } from "@/lib/closet";
-import { Eyebrow, btnGhost } from "@/components/ui";
 import type { ClosetItem } from "@/types";
-import { ChevronLeft, ChevronRight, Shuffle, Check, Loader2, Lock, Unlock, Sparkles } from "lucide-react";
+import { Shuffle, Check, Loader2, Lock, Unlock, Sparkles, Heart, Shirt, Footprints, Layers, Ban } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
-/*  Reels                                                              */
+/*  Retro closet-computer look                                         */
+/* ------------------------------------------------------------------ */
+
+const PIXEL = { fontFamily: '"Pixelify Sans", ui-monospace, monospace', fontVariantLigatures: "none" as const };
+const C = {
+  ink: "#3B2350",       // window outline + text
+  title: "#7D4FB0",     // title bar
+  titleDark: "#5E3590",
+  body: "#E6CEF2",      // window body (lavender)
+  panel: "#C9A6E3",     // inner panels
+  well: "#F3E6FA",      // light wells
+  pink: "#F27BC0",
+  pinkDark: "#D9529F",
+};
+
+// Pink leopard print, drawn as a repeating SVG (no image files needed).
+const LEOPARD = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='#F9BEDD'/><ellipse cx='18' cy='20' rx='7.9' ry='6.2' fill='#EE8EC1' transform='rotate(-21 18 20)'/><ellipse cx='10.3' cy='14.3' rx='5.6' ry='2.5' fill='#9C3A73' transform='rotate(312 10.3 14.3)'/><ellipse cx='24.8' cy='13.6' rx='5.5' ry='2.2' fill='#9C3A73' transform='rotate(401 24.8 13.6)'/><ellipse cx='24.3' cy='26.8' rx='4.6' ry='2.3' fill='#9C3A73' transform='rotate(502 24.3 26.8)'/><ellipse cx='9.9' cy='25.3' rx='6.2' ry='2.3' fill='#9C3A73' transform='rotate(592 9.9 25.3)'/><ellipse cx='62' cy='14' rx='7.7' ry='6.0' fill='#EE8EC1' transform='rotate(10 62 14)'/><ellipse cx='71.6' cy='11.6' rx='5.3' ry='3.0' fill='#9C3A73' transform='rotate(433 71.6 11.6)'/><ellipse cx='67.4' cy='21.0' rx='6.2' ry='2.4' fill='#9C3A73' transform='rotate(508 67.4 21.0)'/><ellipse cx='53.2' cy='18.1' rx='4.7' ry='2.4' fill='#9C3A73' transform='rotate(601 53.2 18.1)'/><ellipse cx='60.4' cy='5.8' rx='4.9' ry='2.7' fill='#9C3A73' transform='rotate(711 60.4 5.8)'/><ellipse cx='104' cy='26' rx='8.6' ry='6.7' fill='#EE8EC1' transform='rotate(-7 104 26)'/><ellipse cx='92.9' cy='25.3' rx='4.6' ry='2.4' fill='#9C3A73' transform='rotate(274 92.9 25.3)'/><ellipse cx='112.8' cy='20.4' rx='5.4' ry='2.5' fill='#9C3A73' transform='rotate(413 112.8 20.4)'/><ellipse cx='106.0' cy='35.0' rx='5.4' ry='2.4' fill='#9C3A73' transform='rotate(530 106.0 35.0)'/><ellipse cx='38' cy='58' rx='9.0' ry='7.0' fill='#EE8EC1' transform='rotate(14 38 58)'/><ellipse cx='48.5' cy='61.8' rx='5.5' ry='2.5' fill='#9C3A73' transform='rotate(113 48.5 61.8)'/><ellipse cx='28.3' cy='63.0' rx='5.7' ry='2.3' fill='#9C3A73' transform='rotate(238 28.3 63.0)'/><ellipse cx='38.0' cy='48.5' rx='4.8' ry='2.5' fill='#9C3A73' transform='rotate(360 38.0 48.5)'/><ellipse cx='84' cy='54' rx='9.3' ry='7.2' fill='#EE8EC1' transform='rotate(-4 84 54)'/><ellipse cx='94.6' cy='49.7' rx='5.6' ry='2.8' fill='#9C3A73' transform='rotate(424 94.6 49.7)'/><ellipse cx='78.8' cy='62.8' rx='5.2' ry='2.5' fill='#9C3A73' transform='rotate(566 78.8 62.8)'/><ellipse cx='75.8' cy='46.9' rx='6.1' ry='2.3' fill='#9C3A73' transform='rotate(676 75.8 46.9)'/><ellipse cx='14' cy='96' rx='7.4' ry='5.8' fill='#EE8EC1' transform='rotate(-13 14 96)'/><ellipse cx='8.8' cy='89.2' rx='6.0' ry='2.4' fill='#9C3A73' transform='rotate(328 8.8 89.2)'/><ellipse cx='23.3' cy='93.7' rx='5.9' ry='2.6' fill='#9C3A73' transform='rotate(433 23.3 93.7)'/><ellipse cx='16.1' cy='103.9' rx='6.3' ry='2.5' fill='#9C3A73' transform='rotate(527 16.1 103.9)'/><ellipse cx='4.3' cy='96.8' rx='5.2' ry='2.7' fill='#9C3A73' transform='rotate(624 4.3 96.8)'/><ellipse cx='58' cy='96' rx='8.3' ry='6.5' fill='#EE8EC1' transform='rotate(-17 58 96)'/><ellipse cx='66.3' cy='101.6' rx='5.3' ry='2.9' fill='#9C3A73' transform='rotate(129 66.3 101.6)'/><ellipse cx='52.0' cy='103.4' rx='5.4' ry='2.6' fill='#9C3A73' transform='rotate(214 52.0 103.4)'/><ellipse cx='52.3' cy='88.5' rx='6.1' ry='2.9' fill='#9C3A73' transform='rotate(328 52.3 88.5)'/><ellipse cx='64.9' cy='89.2' rx='5.3' ry='2.5' fill='#9C3A73' transform='rotate(400 64.9 89.2)'/><ellipse cx='102' cy='92' rx='9.2' ry='7.1' fill='#EE8EC1' transform='rotate(-16 102 92)'/><ellipse cx='113.0' cy='95.2' rx='5.8' ry='2.2' fill='#9C3A73' transform='rotate(109 113.0 95.2)'/><ellipse cx='91.0' cy='95.3' rx='4.9' ry='2.4' fill='#9C3A73' transform='rotate(250 91.0 95.3)'/><ellipse cx='99.8' cy='82.5' rx='5.6' ry='2.7' fill='#9C3A73' transform='rotate(349 99.8 82.5)'/><circle cx='40' cy='32' r='2.1' fill='#9C3A73'/><circle cx='86' cy='80' r='1.9' fill='#9C3A73'/><circle cx='112' cy='58' r='2.7' fill='#9C3A73'/><circle cx='30' cy='78' r='2.8' fill='#9C3A73'/><circle cx='76' cy='112' r='2.5' fill='#9C3A73'/><circle cx='6' cy='58' r='2.5' fill='#9C3A73'/><circle cx='50' cy='4' r='2.3' fill='#9C3A73'/></svg>`)}")`;
+
+// Chunky "3-D" button bevel, like an old operating system.
+const bevel = (bg: string) => ({
+  background: bg,
+  border: `3px solid ${C.ink}`,
+  boxShadow: "inset 3px 3px 0 rgba(255,255,255,.55), inset -3px -3px 0 rgba(59,35,80,.22), 3px 3px 0 rgba(59,35,80,.35)",
+});
+
+/* ------------------------------------------------------------------ */
+/*  Rows of the rack                                                   */
 /* ------------------------------------------------------------------ */
 
 type ReelKey = "top" | "bottom" | "shoes" | "layer";
-const REELS: { key: ReelKey; label: string; cats: string[]; optional?: boolean }[] = [
-  { key: "layer", label: "Layer", cats: ["Outerwear"], optional: true },
-  { key: "top", label: "Top", cats: ["Tops", "Sweaters", "Dresses", "Jumpsuits", "Activewear", "Loungewear"] },
-  { key: "bottom", label: "Bottom", cats: ["Bottoms"] },
-  { key: "shoes", label: "Shoes", cats: ["Shoes"] },
+const REELS: { key: ReelKey; label: string; cats: string[]; optional?: boolean; icon: typeof Shirt }[] = [
+  { key: "top", label: "Tops", cats: ["Tops", "Sweaters", "Dresses", "Jumpsuits", "Activewear", "Loungewear"], icon: Shirt },
+  { key: "bottom", label: "Bottoms", cats: ["Bottoms"], icon: Shirt },
+  { key: "shoes", label: "Shoes", cats: ["Shoes"], icon: Footprints },
+  { key: "layer", label: "Layers", cats: ["Outerwear"], optional: true, icon: Layers },
 ];
 const ONE_PIECE = ["Dresses", "Jumpsuits"];
 
@@ -32,36 +59,31 @@ const isNeutral = (c: string) => NEUTRALS.some((n) => c.toLowerCase().includes(n
 const mainColor = (i?: ClosetItem | null) => (i?.colors?.[0] ?? "").toLowerCase();
 const patterned = (i?: ClosetItem | null) => !!i?.pattern && !/solid|plain|none/i.test(i.pattern);
 
-type Verdict = { score: number; match: boolean; lines: string[] };
+type Verdict = { score: number; match: boolean; lines: { ok: boolean; text: string }[] };
 
 function judge(pieces: ClosetItem[]): Verdict {
-  const lines: string[] = [];
+  const lines: Verdict["lines"] = [];
   let score = 100;
 
-  // Color
-  const loud = pieces.filter((p) => mainColor(p) && !isNeutral(mainColor(p)));
-  const loudColors = Array.from(new Set(loud.map(mainColor)));
-  if (loudColors.length <= 1) lines.push(loudColors.length ? `COLOR ....... ${loudColors[0].toUpperCase()} POP ON NEUTRALS ✓` : "COLOR ....... CLEAN NEUTRALS ✓");
-  else if (loudColors.length === 2) { score -= 15; lines.push(`COLOR ....... ${loudColors.join(" + ").toUpperCase()} — BOLD`); }
-  else { score -= 35; lines.push("COLOR ....... TOO MANY COLORS ✗"); }
+  const loud = Array.from(new Set(pieces.map(mainColor).filter((c) => c && !isNeutral(c))));
+  if (loud.length <= 1) lines.push({ ok: true, text: loud.length ? `${loud[0]} pops on neutrals` : "Clean neutrals" });
+  else if (loud.length === 2) { score -= 15; lines.push({ ok: true, text: `Bold: ${loud.join(" + ")}` }); }
+  else { score -= 35; lines.push({ ok: false, text: "Too many colors" }); }
 
-  // Pattern
   const pats = pieces.filter(patterned);
-  if (pats.length >= 2) { score -= 30; lines.push("PATTERN ..... PATTERNS COMPETING ✗"); }
-  else lines.push(pats.length ? `PATTERN ..... ONE ${pats[0].pattern!.toUpperCase()} STATEMENT ✓` : "PATTERN ..... SOLIDS ✓");
+  if (pats.length >= 2) { score -= 30; lines.push({ ok: false, text: "Patterns competing" }); }
+  else lines.push({ ok: true, text: pats.length ? `One ${pats[0].pattern!.toLowerCase()} statement` : "All solids" });
 
-  // Dressiness
   const f = pieces.map((p) => p.formality).filter((n): n is number => !!n);
-  const fSpread = f.length ? Math.max(...f) - Math.min(...f) : 0;
-  if (fSpread >= 3) { score -= 35; lines.push("DRESSINESS .. TOO DRESSY + TOO CASUAL ✗"); }
-  else if (fSpread === 2) { score -= 12; lines.push("DRESSINESS .. HIGH-LOW MIX — WORKS IF ON PURPOSE"); }
-  else lines.push("DRESSINESS .. SAME LEVEL ✓");
+  const spread = f.length ? Math.max(...f) - Math.min(...f) : 0;
+  if (spread >= 3) { score -= 35; lines.push({ ok: false, text: "Too dressy + too casual" }); }
+  else if (spread === 2) { score -= 12; lines.push({ ok: true, text: "High-low mix" }); }
+  else lines.push({ ok: true, text: "Same dressiness" });
 
-  // Season
   const seasons = pieces.map((p) => p.seasons).filter((s) => s?.length);
   const shared = seasons.length ? seasons.reduce((a, b) => a.filter((x) => b.includes(x))) : [];
-  if (seasons.length >= 2 && shared.length === 0) { score -= 20; lines.push("SEASON ...... MIXED SEASONS ✗"); }
-  else if (shared.length) lines.push(`SEASON ...... ${shared.map((s) => s.toUpperCase()).join("/")} ✓`);
+  if (seasons.length >= 2 && shared.length === 0) { score -= 20; lines.push({ ok: false, text: "Mixed seasons" }); }
+  else if (shared.length) lines.push({ ok: true, text: `Good for ${shared.join("/")}` });
 
   score = Math.max(0, Math.min(100, score));
   return { score, match: score >= 70, lines };
@@ -69,12 +91,26 @@ function judge(pieces: ClosetItem[]): Verdict {
 
 /* ------------------------------------------------------------------ */
 
+function Tile({ item, label, tall, square, onClick, flicker }: { item: ClosetItem | null; label: string; tall?: boolean; square?: boolean; onClick: () => void; flicker: boolean }) {
+  const url = photoUrl(item?.image_path);
+  return (
+    <button onClick={onClick} className={`relative w-full overflow-hidden rounded-lg ${square ? "aspect-square" : tall ? "aspect-[3/4]" : "aspect-[4/3]"}`}
+      style={{ background: C.well, border: `3px solid ${C.ink}` }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url ? <img src={url} alt={item?.title ?? ""} className={`h-full w-full object-cover transition ${flicker ? "blur-[2px]" : ""}`} />
+        : <span className="grid h-full place-items-center text-xs" style={{ color: C.ink }}>{label === "Layer" ? "No layer" : `No ${label.toLowerCase()} yet`}</span>}
+      <span className="absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[11px]" style={{ ...PIXEL, background: C.ink, color: "#fff" }}>{label}</span>
+    </button>
+  );
+}
+
 export default function MixPage() {
   const supabase = createClient();
   const [userId, setUserId] = useState<string | null>(null);
   const [byReel, setByReel] = useState<Record<ReelKey, ClosetItem[]>>({ top: [], bottom: [], shoes: [], layer: [] });
   const [idx, setIdx] = useState<Record<ReelKey, number>>({ top: 0, bottom: 0, shoes: 0, layer: -1 });
   const [locked, setLocked] = useState<Record<ReelKey, boolean>>({ top: false, bottom: false, shoes: false, layer: false });
+  const [tab, setTab] = useState<ReelKey>("top");
   const [spinning, setSpinning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [logged, setLogged] = useState(false);
@@ -98,21 +134,15 @@ export default function MixPage() {
   const current = (k: ReelKey) => (idx[k] >= 0 ? byReel[k][idx[k]] : null) ?? null;
   const top = current("top");
   const onePiece = !!top && ONE_PIECE.includes(top.category);
-  const outfit = [current("layer"), top, onePiece ? null : current("bottom"), current("shoes")].filter(Boolean) as ClosetItem[];
+  const layer = current("layer");
+  const outfit = [layer, top, onePiece ? null : current("bottom"), current("shoes")].filter(Boolean) as ClosetItem[];
   const verdict = outfit.length >= 2 ? judge(outfit) : null;
+  const hearts = verdict ? Math.round(verdict.score / 20) : 0;
 
-  function step(k: ReelKey, dir: 1 | -1) {
-    const n = byReel[k].length;
-    if (!n) return;
+  function choose(k: ReelKey, i: number) {
+    if (spinning) return;
     setLogged(false);
-    setIdx((s) => {
-      const optional = REELS.find((r) => r.key === k)!.optional;
-      const min = optional ? -1 : 0;
-      let next = s[k] + dir;
-      if (next > n - 1) next = min;
-      if (next < min) next = n - 1;
-      return { ...s, [k]: next };
-    });
+    setIdx((s) => ({ ...s, [k]: i }));
   }
 
   function spin(untilMatch = false) {
@@ -123,12 +153,10 @@ export default function MixPage() {
 
     const keys = REELS.map((r) => r.key).filter((k) => !locked[k] && byReel[k].length);
     const pick = (k: ReelKey) => {
-      const n = byReel[k].length;
       const optional = REELS.find((r) => r.key === k)!.optional;
-      return optional && Math.random() < 0.35 ? -1 : Math.floor(Math.random() * n);
+      return optional && Math.random() < 0.35 ? -1 : Math.floor(Math.random() * byReel[k].length);
     };
 
-    // Decide where the reels land (re-roll a few times if hunting for a match).
     let final = { ...idx };
     for (let tries = 0; tries < (untilMatch ? 40 : 1); tries++) {
       const cand = { ...idx };
@@ -144,7 +172,6 @@ export default function MixPage() {
       if (pieces.length >= 2 && judge(pieces).match) break;
     }
 
-    // Animate: each reel flickers, then stops one after another.
     keys.forEach((k, i) => {
       const t = setInterval(() => {
         setIdx((s) => ({ ...s, [k]: Math.floor(Math.random() * byReel[k].length) }));
@@ -154,7 +181,7 @@ export default function MixPage() {
         clearInterval(t);
         setIdx((s) => ({ ...s, [k]: final[k] }));
         if (i === keys.length - 1) setSpinning(false);
-      }, 700 + i * 350);
+      }, 700 + i * 300);
     });
     if (!keys.length) setSpinning(false);
   }
@@ -169,110 +196,161 @@ export default function MixPage() {
     setLogged(true);
   }
 
-  if (loading) return <div className="flex items-center gap-2 text-ink-muted"><Loader2 className="animate-spin" size={18} /> Loading your closet…</div>;
-
   const missing = REELS.filter((r) => !r.optional && !byReel[r.key].length).map((r) => r.label.toLowerCase());
+  const list = byReel[tab];
+  const tabReel = REELS.find((r) => r.key === tab)!;
+  const flick = (k: ReelKey) => spinning && !locked[k];
 
   return (
-    <>
-      <Eyebrow>Closet computer</Eyebrow>
-      <h1 className="mb-2 font-display text-3xl">Mix &amp; match</h1>
-      <p className="mb-5 text-sm text-ink-muted">Spin the rack, flip through each row, lock the pieces you love — the closet computer calls it.</p>
+    <div className="-mx-4 -mt-4 rounded-none p-3 sm:p-5 md:mx-0 md:mt-0 md:rounded-2xl" style={{ backgroundImage: LEOPARD, backgroundSize: "120px 120px" }}>
+      {/* ---------- the window ---------- */}
+      <div className="overflow-hidden rounded-xl" style={{ background: C.body, border: `4px solid ${C.ink}`, boxShadow: "6px 6px 0 rgba(59,35,80,.35)" }}>
+        {/* title bar */}
+        <div className="flex items-center gap-2 px-3 py-2" style={{ background: `linear-gradient(${C.title}, ${C.titleDark})`, borderBottom: `4px solid ${C.ink}` }}>
+          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
+            <path d="M13.8 10.2a2.2 2.2 0 1 1 2.2 2.2v2.1M16 14.5 5.5 22h21L16 14.5Z" fill="none" stroke="#FFC6E6" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="flex-1 truncate text-xl font-bold text-white sm:text-2xl" style={{ ...PIXEL, textShadow: `2px 2px 0 ${C.ink}` }}>
+            MyCloset <span className="hidden text-base font-medium opacity-80 sm:inline">— Mix &amp; Match{spinning ? " · spinning…" : ""}</span>
+          </span>
+          {["_", "□", "×"].map((g) => (
+            <span key={g} aria-hidden className="grid h-7 w-7 place-items-center rounded text-sm font-bold" style={{ ...bevel(C.well), ...PIXEL, color: C.ink, borderWidth: 2 }}>{g}</span>
+          ))}
+        </div>
 
-      {missing.length > 0 && (
-        <p className="mb-4 rounded-lg bg-rose-tint px-4 py-2.5 text-sm text-rose-deep">
-          Add some {missing.join(", ")} to fill every row — <Link href="/add" className="underline underline-offset-2">add to closet</Link>.
-        </p>
-      )}
-
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-[1fr_minmax(0,340px)] md:gap-5">
-        {/* The rack */}
-        <div className="order-3 space-y-3 md:order-none md:col-start-1 md:row-start-1">
-          {REELS.map((r) => {
-            const list = byReel[r.key];
-            const item = current(r.key);
-            const hidden = r.key === "bottom" && onePiece;
-            const url = photoUrl(item?.image_path);
-            return (
-              <div key={r.key} className={`flex items-center gap-2 rounded-xl2 border border-line bg-paper-raised p-2 shadow-card transition-opacity ${hidden ? "opacity-40" : ""}`}>
-                <button onClick={() => step(r.key, -1)} disabled={!list.length || hidden || spinning} aria-label={`Previous ${r.label}`} className="rounded-lg p-2 text-ink-soft hover:bg-paper-sunk disabled:opacity-30">
-                  <ChevronLeft size={22} />
-                </button>
-
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className={`h-20 w-16 flex-shrink-0 md:h-24 md:w-20 overflow-hidden rounded-lg bg-paper-sunk ${spinning && !locked[r.key] ? "blur-[1px]" : ""}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {url && !hidden && <img src={url} alt={item?.title ?? ""} className="h-full w-full object-cover" />}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-rose-deep">{r.label}</div>
-                    <div className="line-clamp-2 text-sm font-medium">
-                      {hidden ? "Not needed with a one-piece" : item ? item.title : r.optional ? "No layer" : list.length ? "—" : `No ${r.label.toLowerCase()}s yet`}
-                    </div>
-                    {list.length > 0 && !hidden && <div className="text-xs text-ink-muted">{idx[r.key] >= 0 ? idx[r.key] + 1 : 0} of {list.length}</div>}
-                  </div>
-                </div>
-
-                <button onClick={() => setLocked((l) => ({ ...l, [r.key]: !l[r.key] }))} disabled={hidden} aria-label={locked[r.key] ? "Unlock" : "Lock"}
-                  className={`rounded-lg p-2 ${locked[r.key] ? "bg-ink text-paper" : "text-ink-muted hover:bg-paper-sunk"}`}>
-                  {locked[r.key] ? <Lock size={16} /> : <Unlock size={16} />}
-                </button>
-                <button onClick={() => step(r.key, 1)} disabled={!list.length || hidden || spinning} aria-label={`Next ${r.label}`} className="rounded-lg p-2 text-ink-soft hover:bg-paper-sunk disabled:opacity-30">
-                  <ChevronRight size={22} />
-                </button>
+        {loading ? (
+          <div className="flex items-center gap-2 p-8" style={{ ...PIXEL, color: C.ink }}><Loader2 className="animate-spin" size={18} /> Loading closet…</div>
+        ) : (
+          <div className="flex flex-col gap-3 p-3 sm:p-4 md:grid md:grid-cols-[minmax(0,300px)_1fr] md:grid-rows-[1fr_auto] md:gap-4">
+            {/* ---------- the outfit (paper-doll) ---------- */}
+            <div className="order-1 rounded-xl p-3 md:order-none md:col-start-1 md:row-span-2 md:row-start-1" style={{ background: C.panel, border: `3px solid ${C.ink}` }}>
+              {/* phones: compact 2x2 */}
+              <div className="grid grid-cols-2 gap-2 md:hidden">
+                <Tile item={top} label={onePiece ? "One-piece" : "Top"} square onClick={() => setTab("top")} flicker={flick("top")} />
+                {onePiece ? <Tile item={layer} label="Layer" square onClick={() => setTab("layer")} flicker={flick("layer")} /> : <Tile item={current("bottom")} label="Bottom" square onClick={() => setTab("bottom")} flicker={flick("bottom")} />}
+                <Tile item={current("shoes")} label="Shoes" square onClick={() => setTab("shoes")} flicker={flick("shoes")} />
+                {onePiece ? <div /> : <Tile item={layer} label="Layer" square onClick={() => setTab("layer")} flicker={flick("layer")} />}
               </div>
-            );
-          })}
-
-        </div>
-          <div className="order-2 grid grid-cols-2 gap-3 md:order-none md:col-start-1 md:row-start-2">
-            <button onClick={() => spin(false)} disabled={spinning} className="flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 font-medium text-paper hover:bg-ink-soft disabled:opacity-60">
-              <Shuffle size={17} className={spinning ? "animate-spin" : ""} /> Spin the rack
-            </button>
-            <button onClick={() => spin(true)} disabled={spinning} className="flex items-center justify-center gap-2 rounded-xl bg-rose px-4 py-3 font-medium text-white hover:bg-rose-deep disabled:opacity-60">
-              <Sparkles size={17} /> Find a match
-            </button>
-          </div>
-
-        {/* The closet computer */}
-        <div className="order-1 h-fit rounded-xl2 border-4 border-ink-soft bg-ink p-1.5 shadow-card md:order-none md:col-start-2 md:row-span-2 md:row-start-1 md:sticky md:top-4">
-          <div className="rounded-lg bg-[#1A1320] p-4 font-mono text-[12.5px] leading-relaxed text-[#F8E6EA]">
-            <div className="mb-3 flex items-center justify-between text-[11px] tracking-widest text-[#C9667F]">
-              <span>CLOSET.COMPUTER</span><span className={spinning ? "animate-pulse" : ""}>{spinning ? "● SCANNING" : "● READY"}</span>
-            </div>
-
-            {spinning ? (
-              <div className="py-10 text-center tracking-widest animate-pulse">ROTATING RACK…</div>
-            ) : verdict ? (
-              <>
-                <div className={`mb-3 rounded border-2 py-3 text-center text-2xl font-bold tracking-[0.3em] ${verdict.match ? "border-[#8FBF94] text-[#8FBF94]" : "border-[#E07A6A] text-[#E07A6A]"}`}>
-                  {verdict.match ? "MATCH!" : "CLASH!"}
-                </div>
-                <div className="mb-2 flex items-center gap-2">
-                  <span>SCORE</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded bg-white/10">
-                    <div className={`h-full ${verdict.match ? "bg-[#8FBF94]" : "bg-[#E07A6A]"}`} style={{ width: `${verdict.score}%` }} />
+              {/* desktop: paper doll */}
+              <div className="hidden space-y-2 md:block">
+                {layer ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Tile item={layer} label="Layer" tall onClick={() => setTab("layer")} flicker={flick("layer")} />
+                    <Tile item={top} label={onePiece ? "One-piece" : "Top"} tall onClick={() => setTab("top")} flicker={flick("top")} />
                   </div>
-                  <span>{verdict.score}</span>
-                </div>
-                {verdict.lines.map((l) => <div key={l} className="break-words">{l}</div>)}
-              </>
-            ) : (
-              <div className="py-8 text-center tracking-widest">PICK A FEW PIECES…</div>
-            )}
-          </div>
+                ) : (
+                  <Tile item={top} label={onePiece ? "One-piece" : "Top"} tall={onePiece} onClick={() => setTab("top")} flicker={flick("top")} />
+                )}
+                {!onePiece && <Tile item={current("bottom")} label="Bottom" onClick={() => setTab("bottom")} flicker={flick("bottom")} />}
+                <div className="mx-auto w-2/3"><Tile item={current("shoes")} label="Shoes" onClick={() => setTab("shoes")} flicker={flick("shoes")} /></div>
+              </div>
 
-          {verdict && !spinning && (
-            <div className="p-2">
-              {logged ? (
-                <div className="flex items-center justify-center gap-1.5 py-2 text-sm text-[#8FBF94]"><Check size={15} /> Logged as worn today</div>
-              ) : (
-                <button onClick={wear} className={`${btnGhost} w-full border-white/20 text-paper hover:bg-white/10`}><Check size={15} /> I&rsquo;ll wear this</button>
-              )}
+              {/* verdict */}
+              <div className="mt-3 rounded-lg p-3 text-center" style={{ background: C.well, border: `3px solid ${C.ink}` }}>
+                {spinning ? (
+                  <div className="animate-pulse py-2 text-2xl font-bold" style={{ ...PIXEL, color: C.title }}>Rotating rack…</div>
+                ) : verdict ? (
+                  <>
+                    <div className="text-3xl font-bold tracking-wide" style={{ ...PIXEL, color: verdict.match ? "#3E8E57" : "#D0433A" }}>
+                      {verdict.match ? "MATCH!" : "CLASH!"}
+                    </div>
+                    <div className="my-1 flex justify-center gap-1" aria-label={`Score ${verdict.score} of 100`}>
+                      {[0, 1, 2, 3, 4].map((h) => (
+                        <Heart key={h} size={20} strokeWidth={2.5} color={C.ink} fill={h < hearts ? C.pink : "transparent"} />
+                      ))}
+                    </div>
+                    <ul className="mt-1 space-y-0.5 text-left text-[13px]" style={{ color: C.ink }}>
+                      {verdict.lines.map((l) => (
+                        <li key={l.text} className="flex gap-1.5"><span style={{ color: l.ok ? "#3E8E57" : "#D0433A" }}>{l.ok ? "✓" : "✗"}</span><span className="first-letter:uppercase">{l.text}</span></li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="py-2 text-lg" style={{ ...PIXEL, color: C.ink }}>Pick a few pieces!</div>
+                )}
+              </div>
             </div>
-          )}
-        </div>
+
+            {/* ---------- the picker ---------- */}
+            <div className="order-3 flex min-w-0 flex-col md:order-none md:col-start-2 md:row-start-1">
+              <h1 className="mb-3 text-center text-3xl font-bold sm:text-4xl" style={{ ...PIXEL, color: C.ink }}>Pick an Outfit!</h1>
+
+              {missing.length > 0 && (
+                <p className="mb-3 rounded-lg px-3 py-2 text-sm" style={{ background: C.well, border: `2px solid ${C.ink}`, color: C.ink }}>
+                  Add some {missing.join(", ")} to fill the rack — <Link href="/add" className="font-semibold underline underline-offset-2">add to closet</Link>.
+                </p>
+              )}
+
+              {/* category tabs */}
+              <div className="mb-2 grid grid-cols-4 gap-1.5">
+                {REELS.map((r) => {
+                  const on = tab === r.key;
+                  return (
+                    <button key={r.key} onClick={() => setTab(r.key)} className="relative rounded-lg px-1 py-2 text-sm font-medium sm:text-base"
+                      style={{ ...bevel(on ? C.pink : C.well), ...PIXEL, color: C.ink }}>
+                      {r.label}
+                      {locked[r.key] && <Lock size={12} className="absolute right-1 top-1" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* grid of choices */}
+              <div className="flex-1 rounded-xl p-2" style={{ background: C.well, border: `3px solid ${C.ink}` }}>
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <span className="text-sm" style={{ ...PIXEL, color: C.ink }}>{list.length} {tabReel.label.toLowerCase()}</span>
+                  <button onClick={() => setLocked((l) => ({ ...l, [tab]: !l[tab] }))}
+                    className="flex items-center gap-1 rounded-md px-2 py-1 text-sm"
+                    style={{ ...bevel(locked[tab] ? C.pink : "#fff"), ...PIXEL, color: C.ink, borderWidth: 2 }}>
+                    {locked[tab] ? <Lock size={13} /> : <Unlock size={13} />} {locked[tab] ? "Locked" : "Lock for spins"}
+                  </button>
+                </div>
+                <div className="grid max-h-[420px] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                  {tabReel.optional && (
+                    <button onClick={() => choose(tab, -1)} className="grid aspect-square place-items-center rounded-lg"
+                      style={{ background: C.panel, border: `3px solid ${idx[tab] === -1 ? C.pinkDark : C.ink}`, boxShadow: idx[tab] === -1 ? `0 0 0 3px ${C.pink}` : undefined }}>
+                      <span className="flex flex-col items-center gap-1 text-xs" style={{ ...PIXEL, color: C.ink }}><Ban size={20} /> None</span>
+                    </button>
+                  )}
+                  {list.map((it, i) => {
+                    const on = idx[tab] === i;
+                    const url = photoUrl(it.image_path);
+                    return (
+                      <button key={it.id} onClick={() => choose(tab, i)} title={it.title}
+                        className="aspect-square overflow-hidden rounded-lg"
+                        style={{ background: C.panel, border: `3px solid ${on ? C.pinkDark : C.ink}`, boxShadow: on ? `0 0 0 3px ${C.pink}` : undefined }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {url && <img src={url} alt={it.title} loading="lazy" className="h-full w-full object-cover" />}
+                      </button>
+                    );
+                  })}
+                  {!list.length && (
+                    <p className="col-span-full py-8 text-center text-sm" style={{ color: C.ink }}>
+                      Nothing here yet — <Link href="/add" className="underline">add some</Link>.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+            </div>
+              {/* big buttons */}
+            <div className="order-2 grid grid-cols-2 gap-2 md:order-none md:col-start-2 md:row-start-2 md:grid-cols-3">
+              <button onClick={() => spin(false)} disabled={spinning} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-60 sm:text-lg"
+                style={{ ...bevel(C.well), ...PIXEL, color: C.ink }}>
+                <Shuffle size={18} className={spinning ? "animate-spin" : ""} /> Spin!
+              </button>
+              <button onClick={() => spin(true)} disabled={spinning} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-60 sm:text-lg"
+                style={{ ...bevel(C.panel), ...PIXEL, color: C.ink }}>
+                <Sparkles size={18} /> Match me
+              </button>
+              <button onClick={wear} disabled={!verdict || spinning || logged} className="col-span-2 md:col-span-1 flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-70 sm:text-lg"
+                style={{ ...bevel(logged ? "#9FD8AE" : C.pink), ...PIXEL, color: C.ink }}>
+                <Check size={18} /> {logged ? "Logged!" : "Wear This!"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-    </>
+    </div>
   );
 }
