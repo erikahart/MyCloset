@@ -4,150 +4,239 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { prepareImage } from "@/lib/prepareImage";
 import ItemForm, { draftToRow, type ItemDraft } from "@/components/ItemForm";
-import { Eyebrow, btnPrimary } from "@/components/ui";
-import type { Analysis } from "@/types";
-import { Camera, Sparkles, RotateCcw, Check, PartyPopper } from "lucide-react";
+import { Eyebrow, Chip, btnPrimary, inp } from "@/components/ui";
+import { CATEGORIES } from "@/lib/closet";
+import type { Analysis, ClosetStatus } from "@/types";
+import { Camera, Images, Sparkles, Check, Loader2, X, ChevronDown, ChevronUp, AlertCircle, RotateCcw } from "lucide-react";
+
+type Card = {
+  key: string;
+  preview: string;
+  blob: Blob | null;
+  base64: string | null;
+  state: "waiting" | "analyzing" | "ready" | "error" | "saving" | "saved";
+  error?: string;
+  d: ItemDraft | null;
+  open: boolean;
+};
+
+const BLANK: ItemDraft = {
+  title: "", category: "Tops", subcategory: "", colors: "", pattern: "", material: "", brand: "", size: "",
+  seasons: [], warmth: 3, formality: 2, occasions: [], condition: "", notes: "", status: "closet", price: "",
+  shop_description: "",
+};
 
 function fromAnalysis(a: Analysis): ItemDraft {
   return {
+    ...BLANK,
     title: a.title ?? "", category: a.category ?? "Tops", subcategory: a.subcategory ?? "",
     colors: (a.colors ?? []).join(", "), pattern: a.pattern ?? "", material: a.material ?? "",
-    brand: a.brand ?? "", size: "", seasons: a.seasons ?? [], warmth: a.warmth ?? 3,
-    formality: a.formality ?? 2, occasions: a.occasions ?? [], condition: a.condition ?? "",
-    notes: "", status: "closet", price: a.resale_price ? String(a.resale_price) : "",
-    shop_description: a.shop_description ?? "",
+    brand: a.brand ?? "", seasons: a.seasons ?? [], warmth: a.warmth ?? 3, formality: a.formality ?? 2,
+    occasions: a.occasions ?? [], condition: a.condition ?? "",
+    price: a.resale_price ? String(a.resale_price) : "", shop_description: a.shop_description ?? "",
   };
 }
 
+const CONCURRENCY = 2;
+
 export default function AddPage() {
   const supabase = createClient();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const libraryRef = useRef<HTMLInputElement>(null);
   const [userId, setUserId] = useState<string | null>(null);
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"idle" | "analyzing" | "review" | "saving" | "saved">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [d, setD] = useState<ItemDraft | null>(null);
-  const [savedCount, setSavedCount] = useState(0);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [savingAll, setSavingAll] = useState(false);
+  const running = useRef(0);
 
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null)); }, [supabase]);
 
-  async function onPick(f: File) {
-    setError(null);
-    setPhase("analyzing");
+  const patch = (key: string, p: Partial<Card>) =>
+    setCards((cs) => cs.map((c) => (c.key === key ? { ...c, ...p } : c)));
+
+  function addFiles(files: FileList | null) {
+    if (!files?.length) return;
+    const fresh: Card[] = Array.from(files).filter((f) => f.type.startsWith("image/") || /\.hei[cf]$/i.test(f.name)).map((f) => ({
+      key: crypto.randomUUID(), preview: "", blob: null, base64: null, state: "waiting", d: null, open: false,
+      file: f,
+    } as Card & { file: File }));
+    setCards((cs) => [...cs, ...fresh]);
+    fresh.forEach((c) => queue.current.push({ key: c.key, file: (c as Card & { file: File }).file }));
+    pump();
+    if (cameraRef.current) cameraRef.current.value = "";
+    if (libraryRef.current) libraryRef.current.value = "";
+  }
+
+  // Simple work queue so a big batch doesn't fire 30 AI calls at once.
+  const queue = useRef<{ key: string; file: File }[]>([]);
+  function pump() {
+    while (running.current < CONCURRENCY && queue.current.length) {
+      const job = queue.current.shift()!;
+      running.current++;
+      analyze(job.key, job.file).finally(() => { running.current--; pump(); });
+    }
+  }
+
+  async function analyze(key: string, file: File | null, existing?: { blob: Blob; base64: string }) {
+    patch(key, { state: "analyzing", error: undefined });
     try {
-      const { blob, base64 } = await prepareImage(f);
-      setBlob(blob);
-      setPreview(URL.createObjectURL(blob));
+      const img = existing ?? (await prepareImage(file!));
+      patch(key, { blob: img.blob, base64: img.base64, preview: URL.createObjectURL(img.blob) });
       const res = await fetch("/api/analyze", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: base64, media_type: "image/jpeg" }),
+        body: JSON.stringify({ image: img.base64, media_type: "image/jpeg" }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Couldn't read the photo");
-      setD(fromAnalysis(json.analysis));
-      setPhase("review");
+      patch(key, { state: "ready", d: fromAnalysis(json.analysis) });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't read the photo");
-      setPhase("idle");
+      patch(key, { state: "error", error: err instanceof Error ? err.message : "Couldn't read the photo", d: { ...BLANK } });
     }
   }
 
-  async function save() {
-    if (!d || !blob || !userId) return;
-    setPhase("saving"); setError(null);
+  async function saveOne(c: Card): Promise<boolean> {
+    if (!c.d || !c.blob || !userId) return false;
+    patch(c.key, { state: "saving" });
     try {
       const path = `${userId}/${crypto.randomUUID()}.jpg`;
-      const { error: upErr } = await supabase.storage.from("closet-photos").upload(path, blob, { contentType: "image/jpeg" });
+      const { error: upErr } = await supabase.storage.from("closet-photos").upload(path, c.blob, { contentType: "image/jpeg" });
       if (upErr) throw upErr;
-      const { error: insErr } = await supabase.from("closet_items").insert({ ...draftToRow(d), user_id: userId, image_path: path });
+      const { error: insErr } = await supabase.from("closet_items").insert({ ...draftToRow(c.d), user_id: userId, image_path: path });
       if (insErr) throw insErr;
-      setSavedCount((n) => n + 1);
-      setPhase("saved");
+      patch(c.key, { state: "saved", open: false });
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save");
-      setPhase("review");
+      patch(c.key, { state: "ready", error: err instanceof Error ? err.message : "Couldn't save" });
+      return false;
     }
   }
 
-  function reset() {
-    setBlob(null); setPreview(null); setD(null); setError(null); setPhase("idle");
-    if (inputRef.current) inputRef.current.value = "";
+  async function saveAll() {
+    setSavingAll(true);
+    for (const c of cards.filter((c) => (c.state === "ready" || c.state === "error") && c.blob && c.d)) {
+      await saveOne(c);
+    }
+    setSavingAll(false);
   }
+
+  const counts = {
+    total: cards.length,
+    working: cards.filter((c) => c.state === "waiting" || c.state === "analyzing").length,
+    ready: cards.filter((c) => (c.state === "ready" || c.state === "error") && c.blob).length,
+    saved: cards.filter((c) => c.state === "saved").length,
+  };
 
   return (
     <>
       <Eyebrow>Cataloguing</Eyebrow>
-      <h1 className="mb-6 font-display text-3xl">Add to closet</h1>
+      <h1 className="mb-2 font-display text-3xl">Add to closet</h1>
+      <p className="mb-6 text-sm text-ink-muted">
+        Pick as many photos as you like — one piece per photo. The AI tags each one; check them over, then save them all at once.
+      </p>
 
-      {error && <p className="mb-4 rounded-lg bg-ember-tint px-4 py-2.5 text-sm text-ember">{error}</p>}
+      <div className="mb-6 grid grid-cols-2 gap-3">
+        <button onClick={() => libraryRef.current?.click()} className="flex flex-col items-center gap-2 rounded-xl2 border-2 border-dashed border-line-strong bg-paper-raised p-5 text-sm hover:border-rose">
+          <Images className="text-rose" /> <span className="font-medium">Choose photos</span>
+          <span className="text-xs text-ink-muted">Select many at once</span>
+        </button>
+        <button onClick={() => cameraRef.current?.click()} className="flex flex-col items-center gap-2 rounded-xl2 border-2 border-dashed border-line-strong bg-paper-raised p-5 text-sm hover:border-rose">
+          <Camera className="text-rose" /> <span className="font-medium">Take a photo</span>
+          <span className="text-xs text-ink-muted">One at a time</span>
+        </button>
+      </div>
+      <input ref={libraryRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => addFiles(e.target.files)} />
 
-      {phase === "saved" ? (
-        <div className="rounded-xl2 border border-line bg-paper-raised p-8 text-center shadow-card">
-          <PartyPopper className="mx-auto mb-3 text-rose" />
-          <div className="font-display text-2xl">Saved to your closet</div>
-          <p className="mt-1 text-sm text-ink-muted">{savedCount} added this session.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button onClick={() => { reset(); setTimeout(() => inputRef.current?.click(), 50); }} className={btnPrimary}>
-              <Camera size={17} /> Add another
+      {cards.length > 0 && (
+        <div className="sticky top-16 z-30 mb-4 flex flex-wrap items-center gap-3 rounded-xl2 border border-line bg-paper-raised/95 p-3 shadow-card backdrop-blur md:top-0">
+          <div className="flex-1 text-sm text-ink-soft">
+            {counts.working > 0 && <span className="mr-3 inline-flex items-center gap-1"><Sparkles size={14} className="animate-pulse text-rose" /> Tagging {counts.working}…</span>}
+            <span className="mr-3">{counts.ready} ready</span>
+            {counts.saved > 0 && <span className="text-sage">{counts.saved} saved</span>}
+          </div>
+          {counts.saved > 0 && counts.ready === 0 && counts.working === 0 ? (
+            <Link href="/closet" className="rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-paper">View closet</Link>
+          ) : (
+            <button onClick={saveAll} disabled={savingAll || counts.ready === 0} className={`${btnPrimary} py-2.5 text-sm`}>
+              {savingAll ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+              Save {counts.ready || ""} to closet
             </button>
-            <Link href="/closet" className="flex items-center rounded-xl border border-line px-4 py-3 text-sm hover:bg-paper-sunk">View closet</Link>
-          </div>
-        </div>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
-          <div>
-            <div
-              onClick={() => phase === "idle" && inputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f && phase === "idle") onPick(f); }}
-              className={`grid aspect-[4/5] place-items-center overflow-hidden rounded-xl2 border-2 border-dashed bg-paper-raised text-center ${
-                phase === "idle" ? "cursor-pointer border-line-strong hover:border-rose" : "border-line"
-              }`}
-            >
-              {preview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview} alt="Selected piece" className="h-full w-full object-cover" />
-              ) : (
-                <div className="p-6 text-ink-muted">
-                  <Camera className="mx-auto mb-3" />
-                  <p className="font-medium text-ink">Take or upload a photo</p>
-                  <p className="mt-1 text-xs">Lay it flat or hang it up — one piece per photo works best.</p>
-                </div>
-              )}
-            </div>
-            <input ref={inputRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); }} />
-            {preview && phase !== "analyzing" && (
-              <button onClick={reset} className="mt-3 flex items-center gap-2 text-sm text-ink-muted hover:text-ink">
-                <RotateCcw size={15} /> Start over
-              </button>
-            )}
-          </div>
-
-          <div>
-            {phase === "idle" && (
-              <div className="rounded-xl2 border border-line bg-paper-raised p-6 text-sm text-ink-muted shadow-card">
-                Snap a piece and the AI will fill in what it is, its colors, how warm and how dressy it is, and what it&rsquo;s good for. Check it over, then save. You can also send it straight to your shop to resell or donate.
-              </div>
-            )}
-            {phase === "analyzing" && (
-              <div className="flex items-center gap-3 rounded-xl2 border border-line bg-paper-raised p-6 shadow-card">
-                <Sparkles className="animate-pulse text-rose" />
-                <span className="text-sm text-ink-muted">Looking at the piece&hellip;</span>
-              </div>
-            )}
-            {d && (phase === "review" || phase === "saving") && (
-              <div className="rounded-xl2 border border-line bg-paper-raised p-5 shadow-card">
-                <ItemForm d={d} set={setD} />
-                <button onClick={save} disabled={phase === "saving"} className={`${btnPrimary} mt-5 w-full`}>
-                  <Check size={17} /> {phase === "saving" ? "Saving…" : "Save to closet"}
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
+
+      <div className="space-y-3">
+        {cards.map((c) => (
+          <div key={c.key} className={`rounded-xl2 border bg-paper-raised p-3 shadow-card ${c.state === "saved" ? "border-sage/40 opacity-70" : "border-line"}`}>
+            <div className="flex gap-3">
+              <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-paper-sunk">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {c.preview && <img src={c.preview} alt="" className="h-full w-full object-cover" />}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2">
+                {(c.state === "waiting" || c.state === "analyzing") && (
+                  <div className="flex h-full items-center gap-2 text-sm text-ink-muted">
+                    <Loader2 size={16} className="animate-spin" /> {c.state === "waiting" ? "Waiting…" : "Looking at the piece…"}
+                  </div>
+                )}
+
+                {c.state === "saved" && (
+                  <div className="flex h-full items-center gap-2 text-sm text-sage"><Check size={16} /> Saved — {c.d?.title}</div>
+                )}
+
+                {c.d && (c.state === "ready" || c.state === "error" || c.state === "saving") && (
+                  <>
+                    {c.error && (
+                      <p className="flex items-center gap-1.5 text-xs text-ember">
+                        <AlertCircle size={13} /> {c.error}
+                        {c.blob && c.base64 && c.state === "error" && (
+                          <button onClick={() => analyze(c.key, null, { blob: c.blob!, base64: c.base64! })} className="ml-1 inline-flex items-center gap-1 underline">
+                            <RotateCcw size={12} /> Retry AI
+                          </button>
+                        )}
+                      </p>
+                    )}
+                    <input className={inp} placeholder="Name" value={c.d.title} onChange={(e) => patch(c.key, { d: { ...c.d!, title: e.target.value } })} />
+                    <div className="flex gap-2">
+                      <select className={inp} value={c.d.category} onChange={(e) => patch(c.key, { d: { ...c.d!, category: e.target.value } })}>
+                        {CATEGORIES.map((x) => <option key={x}>{x}</option>)}
+                      </select>
+                      <input className={`${inp} w-20`} placeholder="Size" value={c.d.size} onChange={(e) => patch(c.key, { d: { ...c.d!, size: e.target.value } })} />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {([["closet", "Keep", "ink"], ["resell", "Resell", "rose"], ["donate", "Donate", "sage"]] as const).map(([v, label, tone]) => (
+                        <Chip key={v} tone={tone} on={c.d!.status === v} onClick={() => patch(c.key, { d: { ...c.d!, status: v as ClosetStatus } })}>{label}</Chip>
+                      ))}
+                      {c.d.status === "resell" && (
+                        <input className={`${inp} w-20`} type="number" min="0" placeholder="$" value={c.d.price} onChange={(e) => patch(c.key, { d: { ...c.d!, price: e.target.value } })} />
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {c.state !== "saved" && c.state !== "saving" && (
+                <button onClick={() => setCards((cs) => cs.filter((x) => x.key !== c.key))} aria-label="Remove" className="self-start rounded-lg p-1 text-ink-muted hover:bg-paper-sunk">
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+
+            {c.d && (c.state === "ready" || c.state === "error") && (
+              <>
+                <button onClick={() => patch(c.key, { open: !c.open })} className="mt-2 flex items-center gap-1 text-xs text-ink-muted hover:text-ink">
+                  {c.open ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {c.open ? "Hide details" : "All details"}
+                </button>
+                {c.open && (
+                  <div className="mt-3 border-t border-line pt-3">
+                    <ItemForm d={c.d} set={(d) => patch(c.key, { d })} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        ))}
+      </div>
     </>
   );
 }
