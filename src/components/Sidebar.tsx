@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Sun, PlusCircle, Shirt, Inbox, Settings, ExternalLink, LogOut, Menu, X } from "lucide-react";
+import { Sun, Shuffle, PlusCircle, Shirt, Inbox, Settings, ExternalLink, LogOut, Menu, X } from "lucide-react";
 import { signOut } from "@/app/actions";
 import { BrandMark } from "@/components/ui";
 
 const NAV = [
   { href: "/today", label: "What to wear", icon: Sun },
+  { href: "/mix", label: "Mix & match", icon: Shuffle },
   { href: "/add", label: "Add to closet", icon: PlusCircle },
   { href: "/closet", label: "My closet", icon: Shirt },
   { href: "/requests", label: "Shop requests", icon: Inbox },
