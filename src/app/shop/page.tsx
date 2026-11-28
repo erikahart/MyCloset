@@ -5,9 +5,11 @@ import ShopBrowser from "@/components/ShopBrowser";
 import { MapPin } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store";
 
 export default async function ShopPage() {
-  const [{ items, held }, { shopName, pickupInfo }] = await Promise.all([getShopItems(), getShopInfo()]);
+  const [{ items, held, error }, { shopName, pickupInfo }] = await Promise.all([getShopItems(), getShopInfo()]);
 
   return (
     <main className="min-h-screen">
@@ -23,7 +25,12 @@ export default async function ShopPage() {
             <MapPin size={16} className="mt-0.5 flex-shrink-0 text-rose" /> {pickupInfo}
           </p>
         )}
-        {items.length === 0 ? (
+        {error ? (
+          <div className="mt-10 rounded-xl2 border border-ember/30 bg-ember-tint p-6 text-sm text-ember">
+            The shop couldn&rsquo;t load right now. Please try again in a bit.
+            <div className="mt-2 font-mono text-xs opacity-80">Details: {error}</div>
+          </div>
+        ) : items.length === 0 ? (
           <div className="mt-10 rounded-xl2 border border-dashed border-line-strong bg-paper-raised p-12 text-center text-ink-muted">
             Nothing up right now — check back soon.
           </div>
