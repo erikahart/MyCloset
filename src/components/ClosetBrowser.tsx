@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
+import ClothingPhoto from "@/components/ClothingPhoto";
 import { useMemo, useState } from "react";
 import { Heart, Search, PlusCircle } from "lucide-react";
-import { CATEGORIES, STATUS_LABEL, STATUS_STYLE, photoUrl } from "@/lib/closet";
+import { CATEGORIES, STATUS_LABEL, STATUS_STYLE } from "@/lib/closet";
 import { money } from "@/lib/format";
 import { Chip, inp } from "@/components/ui";
 import type { ClosetItem } from "@/types";
@@ -77,14 +78,10 @@ export default function ClosetBrowser({ items }: { items: ClosetItem[] }) {
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {shown.map((i) => {
-            const url = photoUrl(i.image_path);
             return (
               <Link key={i.id} href={`/closet/${i.id}`} className="group overflow-hidden rounded-xl2 border border-line bg-paper-raised shadow-card hover:border-line-strong">
                 <div className="relative aspect-[4/5] bg-paper-sunk">
-                  {url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={url} alt={i.title} loading="lazy" className="h-full w-full object-cover" />
-                  ) : <div className="grid h-full place-items-center text-xs text-ink-muted">No photo</div>}
+                  <ClothingPhoto path={i.image_path} alt={i.title} />
                   {i.favorite && <Heart size={16} fill="currentColor" className="absolute right-2.5 top-2.5 text-rose drop-shadow" />}
                   {i.status !== "closet" && (
                     <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[i.status]}`}>

@@ -1,9 +1,9 @@
 import Link from "next/link";
+import SourceFooter from "@/components/SourceFooter";
 import { notFound } from "next/navigation";
 import { getShopItem } from "@/lib/shop";
 import { getOwnerById, shopHref } from "@/lib/owner";
 import { money } from "@/lib/format";
-import { photoUrl } from "@/lib/closet";
 import ShopHeader from "@/components/ShopHeader";
 import ShopGallery from "@/components/ShopGallery";
 import RequestBox from "@/components/RequestBox";
@@ -21,7 +21,6 @@ export default async function ShopItemPage({ params }: { params: Promise<{ id: s
   const shopName = owner?.shop_name ?? "My Closet";
   const pickupInfo = owner?.pickup_info ?? null;
   const back = owner ? shopHref(owner) : "/shop";
-  const url = photoUrl(item.image_path);
   const free = item.status === "donate";
 
   return (
@@ -32,7 +31,7 @@ export default async function ShopItemPage({ params }: { params: Promise<{ id: s
           <ArrowLeft size={16} /> Back to the shop
         </Link>
         <div className="grid gap-8 md:grid-cols-2">
-          <ShopGallery urls={url ? [url] : []} title={item.title} />
+          <ShopGallery paths={item.image_path ? [item.image_path] : []} title={item.title} />
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-rose-deep">{item.subcategory || item.category}</p>
             <h1 className="mt-1 font-display text-4xl">{item.title}</h1>
@@ -57,6 +56,7 @@ export default async function ShopItemPage({ params }: { params: Promise<{ id: s
           </div>
         </div>
       </section>
+      <SourceFooter />
     </main>
   );
 }

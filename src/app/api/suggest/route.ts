@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAnthropic, TEXT_MODEL, extractJSON } from "@/lib/anthropic";
 import { requireOwner } from "@/lib/apiAuth";
+import { aiErrorMessage } from "@/lib/aiError";
 import { WARMTH, FORMALITY } from "@/lib/closet";
 import type { Outfit, Weather } from "@/types";
 
@@ -90,6 +91,6 @@ Suggest 3 outfits.`;
     return NextResponse.json({ outfits });
   } catch (err) {
     console.error("suggest error", err);
-    return NextResponse.json({ error: "Couldn't put outfits together just now. Try again." }, { status: 502 });
+    return NextResponse.json({ error: aiErrorMessage(err, "Couldn't put outfits together just now. Try again.") }, { status: 502 });
   }
 }

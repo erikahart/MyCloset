@@ -4,7 +4,7 @@ import "@fontsource/pixelify-sans/700.css";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { photoUrl } from "@/lib/closet";
+import ClothingPhoto from "@/components/ClothingPhoto";
 import type { ClosetItem } from "@/types";
 import { Shuffle, Check, Loader2, Lock, Unlock, Sparkles, Heart, Shirt, Footprints, Layers, Ban } from "lucide-react";
 
@@ -90,19 +90,38 @@ function judge(pieces: ClosetItem[]): Verdict {
 }
 
 /* ------------------------------------------------------------------ */
+/*  The closet computer monitor                                        */
+/* ------------------------------------------------------------------ */
 
-function Tile({ item, label, tall, square, onClick, flicker }: { item: ClosetItem | null; label: string; tall?: boolean; square?: boolean; onClick: () => void; flicker: boolean }) {
-  const url = photoUrl(item?.image_path);
+function season(): string {
+  const m = new Date().getMonth();
+  return m <= 1 || m === 11 ? "WINTER" : m <= 4 ? "SPRING" : m <= 7 ? "SUMMER" : "FALL";
+}
+
+// Old-VCR style buttons: ◀◀ back · ▶ shuffle this row · ▶▶ forward
+function VcrButtons({ onBack, onPlay, onNext, disabled, label }: { onBack: () => void; onPlay: () => void; onNext: () => void; disabled: boolean; label: string }) {
+  const b = "grid h-8 flex-1 place-items-center rounded-[3px] text-[13px] font-bold leading-none disabled:opacity-40";
+  const style = { background: "linear-gradient(#E9E6F4, #B8B2D6)", border: "2px solid #241A3A", color: "#241A3A", boxShadow: "inset 1px 1px 0 #fff" };
   return (
-    <button onClick={onClick} className={`relative w-full overflow-hidden rounded-lg ${square ? "aspect-square" : tall ? "aspect-[3/4]" : "aspect-[4/3]"}`}
-      style={{ background: C.well, border: `3px solid ${C.ink}` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url ? <img src={url} alt={item?.title ?? ""} className={`h-full w-full object-cover transition ${flicker ? "blur-[2px]" : ""}`} />
-        : <span className="grid h-full place-items-center text-xs" style={{ color: C.ink }}>{label === "Layer" ? "No layer" : `No ${label.toLowerCase()} yet`}</span>}
-      <span className="absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[11px]" style={{ ...PIXEL, background: C.ink, color: "#fff" }}>{label}</span>
+    <div className="mt-1 flex gap-1">
+      <button className={b} style={style} onClick={onBack} disabled={disabled} aria-label={`Previous ${label}`}>◀◀</button>
+      <button className={b} style={{ ...style, background: "linear-gradient(#FFC2E2, #F27BC0)" }} onClick={onPlay} disabled={disabled} aria-label={`Shuffle ${label}`}>▶</button>
+      <button className={b} style={style} onClick={onNext} disabled={disabled} aria-label={`Next ${label}`}>▶▶</button>
+    </div>
+  );
+}
+
+function ScreenTile({ item, empty, flicker, onClick }: { item: ClosetItem | null; empty: string; flicker: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="block aspect-[4/3] w-full overflow-hidden rounded-[3px]"
+      style={{ background: "linear-gradient(#F3EEFB, #D8CDEF)", border: "2px solid #241A3A" }}>
+      {item?.image_path
+        ? <ClothingPhoto path={item.image_path} alt={item.title} backdrop="none" className={`transition ${flicker ? "blur-[2px]" : ""}`} />
+        : <span className="grid h-full place-items-center px-2 text-center text-xs text-[#5B4E78]" style={PIXEL}>{empty}</span>}
     </button>
   );
 }
+
 
 export default function MixPage() {
   const supabase = createClient();
@@ -138,6 +157,34 @@ export default function MixPage() {
   const outfit = [layer, top, onePiece ? null : current("bottom"), current("shoes")].filter(Boolean) as ClosetItem[];
   const verdict = outfit.length >= 2 ? judge(outfit) : null;
   const hearts = verdict ? Math.round(verdict.score / 20) : 0;
+
+  // Monitor controls
+  const [extra, setExtra] = useState<"shoes" | "layer">("shoes");
+  function step(k: ReelKey, dir: 1 | -1) {
+    const n = byReel[k].length;
+    if (!n || spinning) return;
+    const optional = REELS.find((r) => r.key === k)!.optional;
+    const min = optional ? -1 : 0;
+    setLogged(false);
+    setIdx((s) => {
+      let next = s[k] + dir;
+      if (next > n - 1) next = min;
+      if (next < min) next = n - 1;
+      return { ...s, [k]: next };
+    });
+    setTab(k);
+  }
+  function shuffleRow(k: ReelKey) {
+    const n = byReel[k].length;
+    if (!n || spinning) return;
+    setLogged(false);
+    let ticks = 0;
+    const t = setInterval(() => {
+      setIdx((s) => ({ ...s, [k]: Math.floor(Math.random() * n) }));
+      if (++ticks >= 8) clearInterval(t);
+    }, 70);
+    setTab(k);
+  }
 
   function choose(k: ReelKey, i: number) {
     if (spinning) return;
@@ -221,28 +268,65 @@ export default function MixPage() {
         {loading ? (
           <div className="flex items-center gap-2 p-8" style={{ ...PIXEL, color: C.ink }}><Loader2 className="animate-spin" size={18} /> Loading closet…</div>
         ) : (
-          <div className="flex flex-col gap-3 p-3 sm:p-4 md:grid md:grid-cols-[minmax(0,300px)_1fr] md:grid-rows-[1fr_auto] md:gap-4">
+          <div className="flex flex-col gap-3 p-3 sm:p-4 md:grid md:grid-cols-[minmax(0,340px)_1fr] md:grid-rows-[1fr_auto] md:gap-4">
             {/* ---------- the outfit (paper-doll) ---------- */}
             <div className="order-1 rounded-xl p-3 md:order-none md:col-start-1 md:row-span-2 md:row-start-1" style={{ background: C.panel, border: `3px solid ${C.ink}` }}>
-              {/* phones: compact 2x2 */}
-              <div className="grid grid-cols-2 gap-2 md:hidden">
-                <Tile item={top} label={onePiece ? "One-piece" : "Top"} square onClick={() => setTab("top")} flicker={flick("top")} />
-                {onePiece ? <Tile item={layer} label="Layer" square onClick={() => setTab("layer")} flicker={flick("layer")} /> : <Tile item={current("bottom")} label="Bottom" square onClick={() => setTab("bottom")} flicker={flick("bottom")} />}
-                <Tile item={current("shoes")} label="Shoes" square onClick={() => setTab("shoes")} flicker={flick("shoes")} />
-                {onePiece ? <div /> : <Tile item={layer} label="Layer" square onClick={() => setTab("layer")} flicker={flick("layer")} />}
-              </div>
-              {/* desktop: paper doll */}
-              <div className="hidden space-y-2 md:block">
-                {layer ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <Tile item={layer} label="Layer" tall onClick={() => setTab("layer")} flicker={flick("layer")} />
-                    <Tile item={top} label={onePiece ? "One-piece" : "Top"} tall onClick={() => setTab("top")} flicker={flick("top")} />
+              {/* ---- the monitor ---- */}
+              <div className="rounded-[26px] p-3 pb-2" style={{ background: "linear-gradient(#F1EBDD, #D9D0BC)", boxShadow: "inset 0 2px 0 #fff, inset 0 -3px 0 rgba(0,0,0,.12), 0 4px 0 rgba(59,35,80,.25)", border: `3px solid ${C.ink}` }}>
+                <div className="relative overflow-hidden rounded-[16px] p-1.5" style={{ background: "#16112A", boxShadow: "inset 0 0 18px rgba(0,0,0,.8)" }}>
+                  <div className="grid grid-cols-[13%_1fr_13%] overflow-hidden rounded-[11px]" style={{ background: "#C9B8E8" }}>
+                    <div aria-hidden style={{ backgroundImage: LEOPARD, backgroundSize: "60px 60px" }} />
+                    <div className="space-y-2 px-2 py-2" style={{ background: "#CFC3EC" }}>
+                      <div className="rounded-[3px] py-1 text-center text-[13px] font-bold tracking-[0.2em] text-white" style={{ ...PIXEL, background: "#3B2A7A", border: "2px solid #241A3A" }}>
+                        ★ {season()} PICKS ★
+                      </div>
+
+                      <div>
+                        <ScreenTile item={top} empty="No tops yet" flicker={flick("top")} onClick={() => setTab("top")} />
+                        <VcrButtons label="top" disabled={!byReel.top.length} onBack={() => step("top", -1)} onPlay={() => shuffleRow("top")} onNext={() => step("top", 1)} />
+                      </div>
+
+                      <div className={onePiece ? "opacity-40" : ""}>
+                        <ScreenTile item={onePiece ? null : current("bottom")} empty={onePiece ? "One-piece — no bottom needed" : "No bottoms yet"} flicker={flick("bottom")} onClick={() => setTab("bottom")} />
+                        <VcrButtons label="bottom" disabled={onePiece || !byReel.bottom.length} onBack={() => step("bottom", -1)} onPlay={() => shuffleRow("bottom")} onNext={() => step("bottom", 1)} />
+                      </div>
+
+                      <div>
+                        <ScreenTile item={current(extra)} empty={extra === "layer" ? "No layer" : "No shoes yet"} flicker={flick(extra)} onClick={() => setTab(extra)} />
+                        <VcrButtons label={extra === "layer" ? "layer" : "shoes"} disabled={!byReel[extra].length} onBack={() => step(extra, -1)} onPlay={() => shuffleRow(extra)} onNext={() => step(extra, 1)} />
+                      </div>
+                    </div>
+                    <div aria-hidden style={{ backgroundImage: LEOPARD, backgroundSize: "60px 60px", backgroundPosition: "30px 20px" }} />
                   </div>
-                ) : (
-                  <Tile item={top} label={onePiece ? "One-piece" : "Top"} tall={onePiece} onClick={() => setTab("top")} flicker={flick("top")} />
-                )}
-                {!onePiece && <Tile item={current("bottom")} label="Bottom" onClick={() => setTab("bottom")} flicker={flick("bottom")} />}
-                <div className="mx-auto w-2/3"><Tile item={current("shoes")} label="Shoes" onClick={() => setTab("shoes")} flicker={flick("shoes")} /></div>
+
+                  {/* bottom menu bar */}
+                  <div className="mt-1.5 flex items-stretch gap-1 rounded-[6px] p-1" style={{ background: "#2A1F4A" }}>
+                    <button onClick={() => spin(false)} disabled={spinning}
+                      className="rounded-[3px] px-3 py-1.5 text-sm font-bold tracking-wider text-white disabled:opacity-60"
+                      style={{ ...PIXEL, background: "linear-gradient(#7B6CFF, #4A38D6)", border: "2px solid #0E0A20", boxShadow: "inset 1px 1px 0 rgba(255,255,255,.5)" }}>
+                      {spinning ? "BROWSING…" : "BROWSE"}
+                    </button>
+                    {([["shoes", "SHOES"], ["layer", "LAYERS"]] as const).map(([k, l]) => (
+                      <button key={k} onClick={() => { setExtra(k); setTab(k); }}
+                        className="flex-1 rounded-[3px] px-1 text-[12px] font-bold tracking-wider"
+                        style={{ ...PIXEL, color: extra === k ? "#16112A" : "#E9E2FF", background: extra === k ? "#FFC2E2" : "transparent", border: `2px solid ${extra === k ? "#0E0A20" : "transparent"}` }}>
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* screen glass: scanlines + glare */}
+                  <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[16px]"
+                    style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,.045) 0 1px, transparent 1px 3px), radial-gradient(120% 80% at 30% 10%, rgba(255,255,255,.18), transparent 55%)" }} />
+                </div>
+                {/* monitor chin */}
+                <div className="mt-1.5 flex items-center justify-between px-2">
+                  <span className="text-[11px] font-bold tracking-widest text-[#6B6150]" style={PIXEL}>MYCLOSET 95</span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: spinning ? "#F2C14E" : "#5BD67A", boxShadow: `0 0 6px ${spinning ? "#F2C14E" : "#5BD67A"}` }} />
+                    <span className="h-3 w-6 rounded-sm" style={{ background: "#CFC6B2", boxShadow: "inset 0 1px 1px rgba(0,0,0,.2)" }} />
+                  </span>
+                </div>
               </div>
 
               {/* verdict */}
@@ -314,13 +398,11 @@ export default function MixPage() {
                   )}
                   {list.map((it, i) => {
                     const on = idx[tab] === i;
-                    const url = photoUrl(it.image_path);
                     return (
                       <button key={it.id} onClick={() => choose(tab, i)} title={it.title}
                         className="aspect-square overflow-hidden rounded-lg"
                         style={{ background: C.panel, border: `3px solid ${on ? C.pinkDark : C.ink}`, boxShadow: on ? `0 0 0 3px ${C.pink}` : undefined }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {url && <img src={url} alt={it.title} loading="lazy" className="h-full w-full object-cover" />}
+                        <ClothingPhoto path={it.image_path} alt={it.title} backdrop="none" />
                       </button>
                     );
                   })}
@@ -334,16 +416,12 @@ export default function MixPage() {
 
             </div>
               {/* big buttons */}
-            <div className="order-2 grid grid-cols-2 gap-2 md:order-none md:col-start-2 md:row-start-2 md:grid-cols-3">
-              <button onClick={() => spin(false)} disabled={spinning} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-60 sm:text-lg"
-                style={{ ...bevel(C.well), ...PIXEL, color: C.ink }}>
-                <Shuffle size={18} className={spinning ? "animate-spin" : ""} /> Spin!
-              </button>
+            <div className="order-2 grid grid-cols-2 gap-2 md:order-none md:col-start-2 md:row-start-2">
               <button onClick={() => spin(true)} disabled={spinning} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-60 sm:text-lg"
                 style={{ ...bevel(C.panel), ...PIXEL, color: C.ink }}>
                 <Sparkles size={18} /> Match me
               </button>
-              <button onClick={wear} disabled={!verdict || spinning || logged} className="col-span-2 md:col-span-1 flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-70 sm:text-lg"
+              <button onClick={wear} disabled={!verdict || spinning || logged} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-70 sm:text-lg"
                 style={{ ...bevel(logged ? "#9FD8AE" : C.pink), ...PIXEL, color: C.ink }}>
                 <Check size={18} /> {logged ? "Logged!" : "Wear This!"}
               </button>

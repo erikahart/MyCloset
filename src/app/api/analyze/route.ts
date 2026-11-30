@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAnthropic, VISION_MODEL, extractJSON } from "@/lib/anthropic";
 import { requireOwner } from "@/lib/apiAuth";
+import { aiErrorMessage } from "@/lib/aiError";
 import { CATEGORIES, OCCASIONS } from "@/lib/closet";
 import type { Analysis } from "@/types";
 
@@ -66,6 +67,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ analysis });
   } catch (err) {
     console.error("analyze error", err);
-    return NextResponse.json({ error: "Could not read the photo. Try again." }, { status: 502 });
+    return NextResponse.json({ error: aiErrorMessage(err, "Could not read the photo. Try again.") }, { status: 502 });
   }
 }

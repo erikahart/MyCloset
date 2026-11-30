@@ -55,6 +55,7 @@ export default function Sidebar({ name, pending, shopSlug }: { name: string; pen
         <ExternalLink size={17} /> View my shop
       </a>
       <div className="mb-2 px-3 text-xs font-medium text-ink-soft">{name}</div>
+      <a href="https://github.com/erikahart/MyCloset" target="_blank" rel="noreferrer" className="mb-1 block px-3 text-[11px] text-ink-muted underline-offset-2 hover:underline">Open source · AGPL-3.0</a>
       <form action={signOut}>
         <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink-muted hover:bg-paper-sunk">
           <LogOut size={17} /> Sign out

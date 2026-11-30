@@ -5,9 +5,11 @@ import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ItemForm, { draftToRow, type ItemDraft } from "@/components/ItemForm";
 import { btnPrimary, btnGhost } from "@/components/ui";
-import { photoUrl, STATUS_LABEL, STATUS_STYLE } from "@/lib/closet";
+import { STATUS_LABEL, STATUS_STYLE, isCutout } from "@/lib/closet";
+import ClothingPhoto from "@/components/ClothingPhoto";
+import { cleanupItemPhoto } from "@/lib/cleanupPhoto";
 import type { ClosetItem } from "@/types";
-import { ArrowLeft, Check, Heart, Loader2, Trash2, ExternalLink } from "lucide-react";
+import { ArrowLeft, Check, Heart, Loader2, Trash2, ExternalLink, Wand2 } from "lucide-react";
 
 function toDraft(i: ClosetItem): ItemDraft {
   return {
@@ -28,6 +30,7 @@ export default function ItemPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [cleaning, setCleaning] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.from("closet_items").select("*").eq("id", id).single().then(({ data }) => {
@@ -60,7 +63,19 @@ export default function ItemPage() {
     router.refresh();
   }
 
-  const url = photoUrl(item.image_path);
+  async function removeBg() {
+    setCleaning("Removing background…"); setMsg(null);
+    try {
+      const path = await cleanupItemPhoto(supabase, item!, (l) => setCleaning(l));
+      setItem({ ...item!, image_path: path });
+      router.refresh();
+    } catch (err) {
+      setMsg(err instanceof Error ? `Couldn't remove the background: ${err.message}` : "Couldn't remove the background");
+    } finally {
+      setCleaning(null);
+    }
+  }
+
   const onShop = item.status === "resell" || item.status === "donate";
 
   return (
@@ -71,9 +86,13 @@ export default function ItemPage() {
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
         <div>
-          <div className="relative overflow-hidden rounded-xl2 border border-line bg-paper-sunk">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {url ? <img src={url} alt={item.title} className="w-full object-cover" /> : <div className="grid aspect-[4/5] place-items-center text-ink-muted">No photo</div>}
+          <div className="relative aspect-[4/5] overflow-hidden rounded-xl2 border border-line bg-paper-sunk">
+            <ClothingPhoto path={item.image_path} alt={item.title} lazy={false} />
+            {cleaning && (
+              <div className="absolute inset-0 grid place-items-center bg-paper/70 p-4 text-center text-sm text-ink-soft backdrop-blur-sm">
+                <span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" /> {cleaning}</span>
+              </div>
+            )}
             <button onClick={toggleFav} aria-label="Favorite" className="absolute right-3 top-3 rounded-full bg-paper-raised/90 p-2 text-rose shadow">
               <Heart size={18} fill={item.favorite ? "currentColor" : "none"} />
             </button>
@@ -82,6 +101,11 @@ export default function ItemPage() {
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[item.status]}`}>{STATUS_LABEL[item.status]}</span>
             <span>Worn {item.times_worn}×{item.last_worn ? ` · last ${new Date(item.last_worn + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</span>
           </div>
+          {item.image_path && !isCutout(item.image_path) && (
+            <button onClick={removeBg} disabled={!!cleaning} className="mt-3 flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-ink-soft hover:bg-paper-sunk disabled:opacity-60">
+              <Wand2 size={15} className="text-rose" /> Remove background
+            </button>
+          )}
           {onShop && (
             <a href={`/shop/${item.id}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm text-rose-deep underline underline-offset-4">
               <ExternalLink size={14} /> See it on your shop

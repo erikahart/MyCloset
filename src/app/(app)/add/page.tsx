@@ -3,16 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { prepareImage } from "@/lib/prepareImage";
+import { cutout, extFor, warmUp } from "@/lib/cutout";
+import ClothingPhoto from "@/components/ClothingPhoto";
 import ItemForm, { draftToRow, type ItemDraft } from "@/components/ItemForm";
 import { Eyebrow, Chip, btnPrimary, inp } from "@/components/ui";
 import { CATEGORIES } from "@/lib/closet";
 import type { Analysis, ClosetStatus } from "@/types";
-import { Camera, Images, Sparkles, Check, Loader2, X, ChevronDown, ChevronUp, AlertCircle, RotateCcw } from "lucide-react";
+import { Camera, Images, Sparkles, Check, Loader2, X, ChevronDown, ChevronUp, AlertCircle, RotateCcw, Wand2 } from "lucide-react";
 
 type Card = {
   key: string;
   preview: string;
   blob: Blob | null;
+  cut: Blob | null;                                   // background-removed version
+  cutState: "pending" | "working" | "done" | "failed";
+  cutNote?: string;
   base64: string | null;
   state: "waiting" | "analyzing" | "ready" | "error" | "saving" | "saved";
   error?: string;
@@ -49,6 +54,21 @@ export default function AddPage() {
   const running = useRef(0);
 
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null)); }, [supabase]);
+  useEffect(() => { warmUp(); }, []);
+
+  // Cutouts are heavy, so they run one at a time.
+  const cutChain = useRef<Promise<void>>(Promise.resolve());
+  function queueCutout(key: string, blob: Blob) {
+    patch(key, { cutState: "working", cutNote: undefined });
+    cutChain.current = cutChain.current.then(async () => {
+      try {
+        const cut = await cutout(blob, (note) => patch(key, { cutNote: note }));
+        patch(key, { cut, cutState: "done", cutNote: undefined, preview: URL.createObjectURL(cut) });
+      } catch {
+        patch(key, { cutState: "failed", cutNote: undefined }); // keep the original photo
+      }
+    });
+  }
 
   const patch = (key: string, p: Partial<Card>) =>
     setCards((cs) => cs.map((c) => (c.key === key ? { ...c, ...p } : c)));
@@ -56,7 +76,7 @@ export default function AddPage() {
   function addFiles(files: FileList | null) {
     if (!files?.length) return;
     const fresh: Card[] = Array.from(files).filter((f) => f.type.startsWith("image/") || /\.hei[cf]$/i.test(f.name)).map((f) => ({
-      key: crypto.randomUUID(), preview: "", blob: null, base64: null, state: "waiting", d: null, open: false,
+      key: crypto.randomUUID(), preview: "", blob: null, cut: null, cutState: "pending", base64: null, state: "waiting", d: null, open: false,
       file: f,
     } as Card & { file: File }));
     setCards((cs) => [...cs, ...fresh]);
@@ -81,6 +101,7 @@ export default function AddPage() {
     try {
       const img = existing ?? (await prepareImage(file!));
       patch(key, { blob: img.blob, base64: img.base64, preview: URL.createObjectURL(img.blob) });
+      if (!existing) queueCutout(key, img.blob);
       const res = await fetch("/api/analyze", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image: img.base64, media_type: "image/jpeg" }),
@@ -93,12 +114,28 @@ export default function AddPage() {
     }
   }
 
+  /** Ask the AI for a resale price when "Resell" is picked and there's no price yet. */
+  async function fillPrice(key: string, d: ItemDraft) {
+    try {
+      const res = await fetch("/api/price", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: d.title, category: d.category, subcategory: d.subcategory, brand: d.brand, material: d.material, colors: d.colors, condition: d.condition, size: d.size }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error);
+      setCards((cs) => cs.map((c) => (c.key === key && c.d && !c.d.price ? { ...c, d: { ...c.d, price: String(j.price) } } : c)));
+    } catch (err) {
+      patch(key, { error: err instanceof Error && err.message ? err.message : "Couldn't estimate a price" });
+    }
+  }
+
   async function saveOne(c: Card): Promise<boolean> {
     if (!c.d || !c.blob || !userId) return false;
     patch(c.key, { state: "saving" });
     try {
-      const path = `${userId}/${crypto.randomUUID()}.jpg`;
-      const { error: upErr } = await supabase.storage.from("closet-photos").upload(path, c.blob, { contentType: "image/jpeg" });
+      const file = c.cut ?? c.blob;
+      const path = `${userId}/${crypto.randomUUID()}.${c.cut ? extFor(c.cut) : "jpg"}`;
+      const { error: upErr } = await supabase.storage.from("closet-photos").upload(path, file, { contentType: c.cut ? c.cut.type : "image/jpeg" });
       if (upErr) throw upErr;
       const { error: insErr } = await supabase.from("closet_items").insert({ ...draftToRow(c.d), user_id: userId, image_path: path });
       if (insErr) throw insErr;
@@ -112,7 +149,7 @@ export default function AddPage() {
 
   async function saveAll() {
     setSavingAll(true);
-    for (const c of cards.filter((c) => (c.state === "ready" || c.state === "error") && c.blob && c.d)) {
+    for (const c of cards.filter((c) => (c.state === "ready" || c.state === "error") && c.blob && c.d && c.cutState !== "working")) {
       await saveOne(c);
     }
     setSavingAll(false);
@@ -120,8 +157,8 @@ export default function AddPage() {
 
   const counts = {
     total: cards.length,
-    working: cards.filter((c) => c.state === "waiting" || c.state === "analyzing").length,
-    ready: cards.filter((c) => (c.state === "ready" || c.state === "error") && c.blob).length,
+    working: cards.filter((c) => c.state === "waiting" || c.state === "analyzing" || (c.cutState === "working" && c.state !== "saved")).length,
+    ready: cards.filter((c) => (c.state === "ready" || c.state === "error") && c.blob && c.cutState !== "working").length,
     saved: cards.filter((c) => c.state === "saved").length,
   };
 
@@ -130,7 +167,7 @@ export default function AddPage() {
       <Eyebrow>Cataloguing</Eyebrow>
       <h1 className="mb-2 font-display text-3xl">Add to closet</h1>
       <p className="mb-6 text-sm text-ink-muted">
-        Pick as many photos as you like — one piece per photo. The AI tags each one; check them over, then save them all at once.
+        Pick as many photos as you like — one piece per photo. Backgrounds are removed automatically and the AI tags each piece; check them over, then save them all at once.
       </p>
 
       <div className="mb-6 grid grid-cols-2 gap-3">
@@ -151,6 +188,7 @@ export default function AddPage() {
           <div className="flex-1 text-sm text-ink-soft">
             {counts.working > 0 && <span className="mr-3 inline-flex items-center gap-1"><Sparkles size={14} className="animate-pulse text-rose" /> Tagging {counts.working}…</span>}
             <span className="mr-3">{counts.ready} ready</span>
+            {cards.some((c) => c.cutNote) && <span className="mr-3 text-xs text-ink-muted">{cards.find((c) => c.cutNote)?.cutNote}</span>}
             {counts.saved > 0 && <span className="text-sage">{counts.saved} saved</span>}
           </div>
           {counts.saved > 0 && counts.ready === 0 && counts.working === 0 ? (
@@ -168,9 +206,13 @@ export default function AddPage() {
         {cards.map((c) => (
           <div key={c.key} className={`rounded-xl2 border bg-paper-raised p-3 shadow-card ${c.state === "saved" ? "border-sage/40 opacity-70" : "border-line"}`}>
             <div className="flex gap-3">
-              <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-paper-sunk">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {c.preview && <img src={c.preview} alt="" className="h-full w-full object-cover" />}
+              <div className="relative h-28 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-paper-sunk">
+                {c.preview && <ClothingPhoto src={c.preview} isCut={c.cutState === "done"} alt="" lazy={false} />}
+                {c.cutState === "working" && (
+                  <span className="absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 rounded bg-paper-raised/90 px-1 py-0.5 text-[10px] text-ink-soft">
+                    <Wand2 size={10} className="animate-pulse text-rose" /> Cutting out…
+                  </span>
+                )}
               </div>
 
               <div className="min-w-0 flex-1 space-y-2">
@@ -180,6 +222,9 @@ export default function AddPage() {
                   </div>
                 )}
 
+                {c.cutState === "failed" && c.state !== "saved" && (
+                  <p className="text-xs text-ink-muted">Couldn&rsquo;t cut out the background — the original photo will be used.</p>
+                )}
                 {c.state === "saved" && (
                   <div className="flex h-full items-center gap-2 text-sm text-sage"><Check size={16} /> Saved — {c.d?.title}</div>
                 )}
@@ -205,7 +250,7 @@ export default function AddPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {([["closet", "Keep", "ink"], ["resell", "Resell", "rose"], ["donate", "Donate", "sage"]] as const).map(([v, label, tone]) => (
-                        <Chip key={v} tone={tone} on={c.d!.status === v} onClick={() => patch(c.key, { d: { ...c.d!, status: v as ClosetStatus } })}>{label}</Chip>
+                        <Chip key={v} tone={tone} on={c.d!.status === v} onClick={() => { patch(c.key, { d: { ...c.d!, status: v as ClosetStatus } }); if (v === "resell" && !c.d!.price) fillPrice(c.key, c.d!); }}>{label}</Chip>
                       ))}
                       {c.d.status === "resell" && (
                         <input className={`${inp} w-20`} type="number" min="0" placeholder="$" value={c.d.price} onChange={(e) => patch(c.key, { d: { ...c.d!, price: e.target.value } })} />

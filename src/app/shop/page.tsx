@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SourceFooter from "@/components/SourceFooter";
 import { notFound } from "next/navigation";
 import { getShopItems } from "@/lib/shop";
 import { getOwners, getOwnerBySlug, shopHref, type Owner } from "@/lib/owner";
@@ -53,6 +54,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <ShopBrowser items={items} heldIds={Array.from(held)} />
         )}
       </section>
+      <SourceFooter />
     </main>
   );
 }
@@ -87,6 +89,7 @@ async function Directory({ owners }: { owners: Owner[] }) {
         </div>
         {owners.length === 0 && <p className="mt-8 text-ink-muted">No closets yet.</p>}
       </section>
+      <SourceFooter />
     </main>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
+import ClothingPhoto from "@/components/ClothingPhoto";
 import { useState } from "react";
 import { money } from "@/lib/format";
-import { photoUrl } from "@/lib/closet";
 import { Chip } from "@/components/ui";
 import type { ShopItem } from "@/lib/shop";
 
@@ -34,12 +34,10 @@ export default function ShopBrowser({ items, heldIds }: { items: ShopItem[]; hel
       ) : (
         <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
           {shown.map((i) => {
-            const url = photoUrl(i.image_path);
             return (
               <Link key={i.id} href={`/shop/${i.id}`} className="block overflow-hidden rounded-xl2 border border-line bg-paper-raised shadow-card hover:border-line-strong">
                 <div className="relative aspect-[4/5] bg-paper-sunk">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {url ? <img src={url} alt={i.title} loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-ink-muted">No photo</div>}
+                  <ClothingPhoto path={i.image_path} alt={i.title} />
                   {held.has(i.id) && <span className="absolute left-2.5 top-2.5 rounded-full bg-ink/85 px-2.5 py-1 text-xs font-medium text-paper">On hold</span>}
                 </div>
                 <div className="p-3.5">

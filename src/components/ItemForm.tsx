@@ -2,6 +2,8 @@
 import { CATEGORIES, SEASONS, OCCASIONS, CONDITIONS, WARMTH, FORMALITY } from "@/lib/closet";
 import { inp, Field, Chip } from "@/components/ui";
 import type { ClosetStatus } from "@/types";
+import { useEffect, useRef, useState } from "react";
+import { Sparkles, Loader2 } from "lucide-react";
 
 /** Editable fields shared by "Add to closet" and the item detail page. */
 export type ItemDraft = {
@@ -53,6 +55,39 @@ export default function ItemForm({
   d, set, showGone = false,
 }: { d: ItemDraft; set: (d: ItemDraft) => void; showGone?: boolean }) {
   const u = (patch: Partial<ItemDraft>) => set({ ...d, ...patch });
+
+  // Resale price suggestion
+  const [pricing, setPricing] = useState(false);
+  const [priceNote, setPriceNote] = useState<string | null>(null);
+  const latest = useRef(d);
+  latest.current = d;
+  async function suggestPrice() {
+    setPricing(true); setPriceNote(null);
+    try {
+      const res = await fetch("/api/price", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: d.title, category: d.category, subcategory: d.subcategory, brand: d.brand,
+          material: d.material, colors: d.colors, pattern: d.pattern, size: d.size, condition: d.condition,
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Couldn't estimate a price");
+      set({ ...latest.current, price: String(j.price) });
+      setPriceNote(j.low && j.high ? `Suggested $${j.price} (usually $${j.low}–$${j.high}). ${j.why ?? ""}` : j.why ?? null);
+    } catch (err) {
+      setPriceNote(err instanceof Error ? err.message : "Couldn't estimate a price");
+    } finally {
+      setPricing(false);
+    }
+  }
+  // Picking "Resell" with no price fills one in automatically.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (d.status === "resell" && !d.price && !asked.current) { asked.current = true; suggestPrice(); }
+    if (d.status !== "resell") asked.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.status]);
   const statuses: { v: ClosetStatus; label: string; tone: "ink" | "rose" | "sage" }[] = [
     { v: "closet", label: "Keep in closet", tone: "ink" },
     { v: "resell", label: "Resell", tone: "rose" },
@@ -135,7 +170,15 @@ export default function ItemForm({
             </p>
             <div className="grid grid-cols-2 gap-3">
               {d.status === "resell" && (
-                <Field label="Price ($)"><input className={inp} type="number" min="0" value={d.price} onChange={(e) => u({ price: e.target.value })} /></Field>
+                <Field label="Price ($)">
+                  <div className="flex gap-1.5">
+                    <input className={inp} type="number" min="0" placeholder={pricing ? "…" : ""} value={d.price} onChange={(e) => u({ price: e.target.value })} />
+                    <button type="button" onClick={suggestPrice} disabled={pricing} title="Suggest a price"
+                      className="flex flex-shrink-0 items-center rounded-lg border border-line px-2.5 text-rose hover:bg-paper-sunk disabled:opacity-60">
+                      {pricing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                    </button>
+                  </div>
+                </Field>
               )}
               <Field label="Condition">
                 <select className={inp} value={d.condition} onChange={(e) => u({ condition: e.target.value })}>
@@ -144,6 +187,7 @@ export default function ItemForm({
                 </select>
               </Field>
             </div>
+            {d.status === "resell" && priceNote && <p className="text-xs text-ink-muted">{priceNote}</p>}
             <Field label="Shop description">
               <textarea className={`${inp} min-h-[84px] resize-y`} value={d.shop_description} onChange={(e) => u({ shop_description: e.target.value })} />
             </Field>

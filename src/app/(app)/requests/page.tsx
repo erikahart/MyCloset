@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import ClothingPhoto from "@/components/ClothingPhoto";
 import { createClient } from "@/lib/supabase/client";
 import { money, since } from "@/lib/format";
-import { photoUrl } from "@/lib/closet";
 import { Eyebrow, btnGhost } from "@/components/ui";
 import { Loader2, Check, X, Mail, PackageCheck } from "lucide-react";
 import type { ShopRequest } from "@/types";
@@ -56,13 +56,11 @@ export default function RequestsPage() {
       ) : (
         <div className="space-y-3">
           {rows.map((r) => {
-            const url = photoUrl(r.closet_items?.image_path);
             return (
               <div key={r.id} className="rounded-xl2 border border-line bg-paper-raised p-4 shadow-card">
                 <div className="flex items-start gap-3">
                   <div className="h-16 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-paper-sunk">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {url && <img src={url} alt="" className="h-full w-full object-cover" />}
+                    <ClothingPhoto path={r.closet_items?.image_path} alt="" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{r.closet_items?.title ?? "Item"}</div>

@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import ClothingPhoto from "@/components/ClothingPhoto";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { forecast, geocode, type Place } from "@/lib/weather";
-import { photoUrl } from "@/lib/closet";
 import { Chip, Eyebrow, btnPrimary, btnGhost, inp } from "@/components/ui";
 import type { ClosetItem, Outfit, Weather } from "@/types";
 import { CloudSun, Droplets, Loader2, LocateFixed, MapPin, Sparkles, Wind, Check, RefreshCw } from "lucide-react";
@@ -205,12 +205,10 @@ export default function TodayPage() {
                 {o.item_ids.map((id) => {
                   const it = items[id];
                   if (!it) return null;
-                  const url = photoUrl(it.image_path);
                   return (
                     <Link key={id} href={`/closet/${id}`} className="block">
                       <div className="aspect-[4/5] overflow-hidden rounded-lg border border-line bg-paper-sunk">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {url && <img src={url} alt={it.title} className="h-full w-full object-cover" />}
+                        <ClothingPhoto path={it.image_path} alt={it.title} />
                       </div>
                       <div className="mt-1 line-clamp-2 text-xs text-ink-soft">{it.title}</div>
                     </Link>

@@ -40,3 +40,6 @@ export function photoUrl(path: string | null | undefined): string | null {
   if (!base) return null;
   return `${base}/storage/v1/object/public/closet-photos/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
+
+/** Cutouts (background removed) are stored as .webp/.png; original photos as .jpg. */
+export const isCutout = (path: string | null | undefined) => !!path && /\.(webp|png)$/i.test(path);

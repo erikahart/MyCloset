@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SourceFooter from "@/components/SourceFooter";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { BrandMark } from "@/components/ui";
@@ -46,6 +47,7 @@ export default async function Landing() {
           ))}
         </div>
       </section>
+      <SourceFooter />
     </main>
   );
 }

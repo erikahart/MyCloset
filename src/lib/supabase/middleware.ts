@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/shop", "/manifest.webmanifest", "/sw.js"];
+const PUBLIC_PATHS = ["/login", "/auth", "/shop", "/manifest.webmanifest", "/sw.js", "/vendor"];
 const isPublicPath = (p: string) => p === "/" || PUBLIC_PATHS.some((x) => p.startsWith(x));
 
 /** Refreshes the auth session on every request and guards private routes. */
