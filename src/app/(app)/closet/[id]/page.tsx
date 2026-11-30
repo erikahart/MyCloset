@@ -1,15 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ItemForm, { draftToRow, type ItemDraft } from "@/components/ItemForm";
 import { btnPrimary, btnGhost } from "@/components/ui";
-import { STATUS_LABEL, STATUS_STYLE, isCutout } from "@/lib/closet";
+import { STATUS_LABEL, STATUS_STYLE, isCutout, originalOf } from "@/lib/closet";
 import ClothingPhoto from "@/components/ClothingPhoto";
-import { cleanupItemPhoto } from "@/lib/cleanupPhoto";
+import { cleanupItemPhoto, restoreOriginalPhoto, replaceItemPhoto, removeItemPhotos } from "@/lib/cleanupPhoto";
 import type { ClosetItem } from "@/types";
-import { ArrowLeft, Check, Heart, Loader2, Trash2, ExternalLink, Wand2 } from "lucide-react";
+import { ArrowLeft, Check, Heart, Loader2, Trash2, ExternalLink, Wand2, Undo2, Camera } from "lucide-react";
 
 function toDraft(i: ClosetItem): ItemDraft {
   return {
@@ -31,6 +31,7 @@ export default function ItemPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [cleaning, setCleaning] = useState<string | null>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     supabase.from("closet_items").select("*").eq("id", id).single().then(({ data }) => {
@@ -57,10 +58,23 @@ export default function ItemPage() {
 
   async function remove() {
     setBusy(true);
-    if (item!.image_path) await supabase.storage.from("closet-photos").remove([item!.image_path]);
+    await removeItemPhotos(supabase, item!.image_path);
     await supabase.from("closet_items").delete().eq("id", id);
     router.push("/closet");
     router.refresh();
+  }
+
+  async function photoAction(label: string, fn: (onProgress: (l: string) => void) => Promise<string>) {
+    setCleaning(label); setMsg(null);
+    try {
+      const path = await fn((l) => setCleaning(l));
+      setItem({ ...item!, image_path: path });
+      router.refresh();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Something went wrong with the photo");
+    } finally {
+      setCleaning(null);
+    }
   }
 
   async function removeBg() {
@@ -101,10 +115,30 @@ export default function ItemPage() {
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[item.status]}`}>{STATUS_LABEL[item.status]}</span>
             <span>Worn {item.times_worn}×{item.last_worn ? ` · last ${new Date(item.last_worn + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</span>
           </div>
-          {item.image_path && !isCutout(item.image_path) && (
-            <button onClick={removeBg} disabled={!!cleaning} className="mt-3 flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-ink-soft hover:bg-paper-sunk disabled:opacity-60">
-              <Wand2 size={15} className="text-rose" /> Remove background
+          <div className="mt-3 flex flex-wrap gap-2">
+            {item.image_path && !isCutout(item.image_path) && (
+              <button onClick={removeBg} disabled={!!cleaning} className={btnGhost}>
+                <Wand2 size={15} className="text-rose" /> Remove background
+              </button>
+            )}
+            {originalOf(item.image_path) && (
+              <>
+                <button onClick={() => photoAction("Switching back…", () => restoreOriginalPhoto(supabase, item))} disabled={!!cleaning} className={btnGhost}>
+                  <Undo2 size={15} /> Use original photo
+                </button>
+                <button onClick={() => photoAction("Redoing cutout…", (p) => cleanupItemPhoto(supabase, item, p))} disabled={!!cleaning} className={btnGhost}>
+                  <Wand2 size={15} className="text-rose" /> Redo cutout
+                </button>
+              </>
+            )}
+            <button onClick={() => replaceRef.current?.click()} disabled={!!cleaning} className={btnGhost}>
+              <Camera size={15} /> Replace photo
             </button>
+            <input ref={replaceRef} type="file" accept="image/*" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) photoAction("Uploading new photo…", (p) => replaceItemPhoto(supabase, item, f, p)); }} />
+          </div>
+          {isCutout(item.image_path) && !originalOf(item.image_path) && (
+            <p className="mt-2 text-xs text-ink-muted">This cutout was made before originals were saved. If it doesn&rsquo;t look right, use Replace photo.</p>
           )}
           {onShop && (
             <a href={`/shop/${item.id}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm text-rose-deep underline underline-offset-4">

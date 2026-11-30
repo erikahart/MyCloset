@@ -46,6 +46,51 @@ export async function cutout(src: Blob, onProgress?: Progress): Promise<Blob> {
   return frame(raw);
 }
 
+/**
+ * Make the garment solid. The model sometimes leaves dark or sheer fabric
+ * partly see-through (a black top turns grey/white on a light backdrop).
+ * Anything that isn't connected to the photo's edge through clearly-empty
+ * pixels is part of the garment, so it becomes fully opaque; only the true
+ * outline keeps soft edges.
+ */
+export function solidify(data: Uint8ClampedArray, width: number, height: number) {
+  const n = width * height;
+  const EMPTY = 40;                        // only clearly-empty pixels count as background
+  const bg = new Uint8Array(n);            // 1 = background, reached from the photo's border
+  const queue = new Int32Array(n);
+  let head = 0, tail = 0;
+  const push = (i: number) => { if (!bg[i] && data[i * 4 + 3] < EMPTY) { bg[i] = 1; queue[tail++] = i; } };
+  for (let x = 0; x < width; x++) { push(x); push((height - 1) * width + x); }
+  for (let y = 0; y < height; y++) { push(y * width); push(y * width + width - 1); }
+  while (head < tail) {
+    const i = queue[head++];
+    const x = i % width;
+    if (x > 0) push(i - 1);
+    if (x < width - 1) push(i + 1);
+    if (i >= width) push(i - width);
+    if (i < n - width) push(i + width);
+  }
+  // A thin rim (≤2px) next to the background keeps soft, anti-aliased edges.
+  const rim = new Uint8Array(n);
+  let frontier: number[] = [];
+  for (let i = 0; i < n; i++) if (bg[i]) frontier.push(i);
+  for (let step = 0; step < 2; step++) {
+    const next: number[] = [];
+    for (const i of frontier) {
+      const x = i % width;
+      const nb = [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width];
+      for (const j of nb) if (j >= 0 && j < n && !bg[j] && !rim[j]) { rim[j] = 1; next.push(j); }
+    }
+    frontier = next;
+  }
+  for (let i = 0; i < n; i++) {
+    const k = i * 4 + 3;
+    if (bg[i]) data[k] = 0;
+    else if (!rim[i]) data[k] = 255;               // inside the garment → fully solid
+    else { const a = data[k]; data[k] = a > 160 ? 255 : Math.round(Math.max(0, a - 40) / 120 * 255); }
+  }
+}
+
 /** Trim transparent edges, then center on a 4:5 canvas with ~7% padding. */
 async function frame(png: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(png);
@@ -53,7 +98,10 @@ async function frame(png: Blob): Promise<Blob> {
   c.width = bmp.width; c.height = bmp.height;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(bmp, 0, 0);
-  const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  solidify(img.data, img.width, img.height);
+  ctx.putImageData(img, 0, 0);
+  const { data, width, height } = img;
 
   let minX = width, minY = height, maxX = -1, maxY = -1;
   for (let y = 0; y < height; y++) {
@@ -94,3 +142,9 @@ async function frame(png: Blob): Promise<Blob> {
 
 /** File extension for a cutout blob (webp, or png on browsers that can't make webp). */
 export const extFor = (b: Blob) => (b.type === "image/webp" ? "webp" : "png");
+
+/**
+ * Cutouts are saved next to their original photo:  abc.jpg  →  abc.cut.webp
+ * so the original can always be restored.
+ */
+export const cutPathFor = (originalPath: string, cut: Blob) => originalPath.replace(/\.[a-z]+$/i, "") + ".cut." + extFor(cut);

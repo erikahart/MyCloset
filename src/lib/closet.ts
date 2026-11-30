@@ -43,3 +43,7 @@ export function photoUrl(path: string | null | undefined): string | null {
 
 /** Cutouts (background removed) are stored as .webp/.png; original photos as .jpg. */
 export const isCutout = (path: string | null | undefined) => !!path && /\.(webp|png)$/i.test(path);
+
+/** The original photo kept alongside a cutout (abc.cut.webp → abc.jpg), or null for older cutouts. */
+export const originalOf = (path: string | null | undefined) =>
+  path && /\.cut\.(webp|png)$/i.test(path) ? path.replace(/\.cut\.(webp|png)$/i, ".jpg") : null;

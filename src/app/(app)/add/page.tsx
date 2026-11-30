@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { prepareImage } from "@/lib/prepareImage";
-import { cutout, extFor, warmUp } from "@/lib/cutout";
+import { cutout, cutPathFor, warmUp } from "@/lib/cutout";
 import ClothingPhoto from "@/components/ClothingPhoto";
 import ItemForm, { draftToRow, type ItemDraft } from "@/components/ItemForm";
 import { Eyebrow, Chip, btnPrimary, inp } from "@/components/ui";
@@ -133,10 +133,16 @@ export default function AddPage() {
     if (!c.d || !c.blob || !userId) return false;
     patch(c.key, { state: "saving" });
     try {
-      const file = c.cut ?? c.blob;
-      const path = `${userId}/${crypto.randomUUID()}.${c.cut ? extFor(c.cut) : "jpg"}`;
-      const { error: upErr } = await supabase.storage.from("closet-photos").upload(path, file, { contentType: c.cut ? c.cut.type : "image/jpeg" });
+      // Always keep the original photo; the cutout sits next to it (abc.jpg + abc.cut.webp).
+      const original = `${userId}/${crypto.randomUUID()}.jpg`;
+      const { error: upErr } = await supabase.storage.from("closet-photos").upload(original, c.blob, { contentType: "image/jpeg" });
       if (upErr) throw upErr;
+      let path = original;
+      if (c.cut) {
+        path = cutPathFor(original, c.cut);
+        const { error: cutErr } = await supabase.storage.from("closet-photos").upload(path, c.cut, { contentType: c.cut.type });
+        if (cutErr) path = original;
+      }
       const { error: insErr } = await supabase.from("closet_items").insert({ ...draftToRow(c.d), user_id: userId, image_path: path });
       if (insErr) throw insErr;
       patch(c.key, { state: "saved", open: false });
