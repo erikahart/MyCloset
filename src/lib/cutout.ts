@@ -31,19 +31,20 @@ export function warmUp() {
   load().then((m) => m.preload(CONFIG)).catch(() => {});
 }
 
-export async function cutout(src: Blob, onProgress?: Progress): Promise<Blob> {
+export async function cutout(src: Blob, onProgress?: Progress, quality: "fast" | "best" = "fast"): Promise<Blob> {
   const m = await load();
   let announced = false;
   const raw = await m.removeBackground(src, {
     ...CONFIG,
+    ...(quality === "best" ? { model: "medium" } : {}),
     progress: (key: string, cur: number, total: number) => {
       if (!announced && key.startsWith("fetch") && total > 0 && cur < total) {
         announced = true;
-        onProgress?.("Getting the cutout tool ready (first time only)…");
+        onProgress?.(quality === "best" ? "Getting the detailed cutout tool ready (first time only, ~80 MB)…" : "Getting the cutout tool ready (first time only)…");
       }
     },
   });
-  return frame(raw);
+  return frame(raw, src);
 }
 
 /**
@@ -70,6 +71,33 @@ export function solidify(data: Uint8ClampedArray, width: number, height: number)
     if (i >= width) push(i - width);
     if (i < n - width) push(i + width);
   }
+  // Keep only the main item(s): drop small separate things — a pet's tail, a
+  // hand, a bit of furniture — especially ones poking in from the photo's edge.
+  // Pairs (two shoes, two earrings) survive because each is a big piece.
+  const label = new Int32Array(n).fill(-1);
+  const areas: number[] = [];
+  const edge: boolean[] = [];
+  for (let s0 = 0; s0 < n; s0++) {
+    if (bg[s0] || label[s0] >= 0) continue;
+    const id = areas.length;
+    let area = 0, touches = false;
+    head = 0; tail = 0;
+    label[s0] = id; queue[tail++] = s0;
+    while (head < tail) {
+      const i = queue[head++];
+      area++;
+      const x = i % width, y = (i / width) | 0;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touches = true;
+      const nb = [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, y > 0 ? i - width : -1, y < height - 1 ? i + width : -1];
+      for (const j of nb) if (j >= 0 && !bg[j] && label[j] < 0) { label[j] = id; queue[tail++] = j; }
+    }
+    areas.push(area); edge.push(touches);
+  }
+  const largest = Math.max(0, ...areas);
+  // Separate pieces that poke in from the photo's edge are almost never the item.
+  const drop = areas.map((a, id) => a < largest * 0.06 || (edge[id] && a < largest * 0.6));
+  for (let i = 0; i < n; i++) if (label[i] >= 0 && drop[label[i]]) bg[i] = 1;
+
   // A thin rim (≤2px) next to the background keeps soft, anti-aliased edges.
   const rim = new Uint8Array(n);
   let frontier: number[] = [];
@@ -92,13 +120,19 @@ export function solidify(data: Uint8ClampedArray, width: number, height: number)
 }
 
 /** Trim transparent edges, then center on a 4:5 canvas with ~7% padding. */
-async function frame(png: Blob): Promise<Blob> {
+async function frame(png: Blob, original: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(png);
   const c = document.createElement("canvas");
   c.width = bmp.width; c.height = bmp.height;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(bmp, 0, 0);
+  // Colors always come from the original photo; the model only decides what's
+  // solid. (Where the model wrongly erased something, its own pixels are black.)
+  ctx.drawImage(await createImageBitmap(original), 0, 0, c.width, c.height);
   const img = ctx.getImageData(0, 0, c.width, c.height);
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0);
+  const mask = ctx.getImageData(0, 0, c.width, c.height).data;
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = mask[i];
   solidify(img.data, img.width, img.height);
   ctx.putImageData(img, 0, 0);
   const { data, width, height } = img;

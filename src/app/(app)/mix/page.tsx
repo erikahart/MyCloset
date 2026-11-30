@@ -6,45 +6,91 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import ClothingPhoto from "@/components/ClothingPhoto";
 import type { ClosetItem } from "@/types";
-import { Shuffle, Check, Loader2, Lock, Unlock, Sparkles, Heart, Shirt, Footprints, Layers, Ban } from "lucide-react";
+import { Check, Loader2, Lock, Unlock, Sparkles, Heart, Ban } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Retro closet-computer look                                         */
 /* ------------------------------------------------------------------ */
 
-const PIXEL = { fontFamily: '"Pixelify Sans", ui-monospace, monospace', fontVariantLigatures: "none" as const };
+const PIXEL = { fontFamily: '"Barlow Semi Condensed", "DM Sans", system-ui, sans-serif', fontWeight: 700 };
+const SERIF = { fontFamily: 'Pacifico, "DM Serif Display", cursive' };
+const BITS = { fontFamily: '"Pixelify Sans", ui-monospace, monospace', fontWeight: 600 };
 const C = {
-  ink: "#3B2350",       // window outline + text
-  title: "#7D4FB0",     // title bar
-  titleDark: "#5E3590",
-  body: "#E6CEF2",      // window body (lavender)
-  panel: "#C9A6E3",     // inner panels
-  well: "#F3E6FA",      // light wells
-  pink: "#F27BC0",
-  pinkDark: "#D9529F",
+  ink: "#3B2A5E",       // dark purple outline + text
+  title: "#7A5CC0",
+  titleDark: "#5E45A0",
+  body: "#DCCBF5",      // lavender
+  panel: "#C9B2EE",
+  well: "#F3ECFE",
+  pink: "#E58BD0",
+  pinkDark: "#B557A8",
 };
 
-// Pink leopard print, drawn as a repeating SVG (no image files needed).
-const LEOPARD = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='#F9BEDD'/><ellipse cx='18' cy='20' rx='7.9' ry='6.2' fill='#EE8EC1' transform='rotate(-21 18 20)'/><ellipse cx='10.3' cy='14.3' rx='5.6' ry='2.5' fill='#9C3A73' transform='rotate(312 10.3 14.3)'/><ellipse cx='24.8' cy='13.6' rx='5.5' ry='2.2' fill='#9C3A73' transform='rotate(401 24.8 13.6)'/><ellipse cx='24.3' cy='26.8' rx='4.6' ry='2.3' fill='#9C3A73' transform='rotate(502 24.3 26.8)'/><ellipse cx='9.9' cy='25.3' rx='6.2' ry='2.3' fill='#9C3A73' transform='rotate(592 9.9 25.3)'/><ellipse cx='62' cy='14' rx='7.7' ry='6.0' fill='#EE8EC1' transform='rotate(10 62 14)'/><ellipse cx='71.6' cy='11.6' rx='5.3' ry='3.0' fill='#9C3A73' transform='rotate(433 71.6 11.6)'/><ellipse cx='67.4' cy='21.0' rx='6.2' ry='2.4' fill='#9C3A73' transform='rotate(508 67.4 21.0)'/><ellipse cx='53.2' cy='18.1' rx='4.7' ry='2.4' fill='#9C3A73' transform='rotate(601 53.2 18.1)'/><ellipse cx='60.4' cy='5.8' rx='4.9' ry='2.7' fill='#9C3A73' transform='rotate(711 60.4 5.8)'/><ellipse cx='104' cy='26' rx='8.6' ry='6.7' fill='#EE8EC1' transform='rotate(-7 104 26)'/><ellipse cx='92.9' cy='25.3' rx='4.6' ry='2.4' fill='#9C3A73' transform='rotate(274 92.9 25.3)'/><ellipse cx='112.8' cy='20.4' rx='5.4' ry='2.5' fill='#9C3A73' transform='rotate(413 112.8 20.4)'/><ellipse cx='106.0' cy='35.0' rx='5.4' ry='2.4' fill='#9C3A73' transform='rotate(530 106.0 35.0)'/><ellipse cx='38' cy='58' rx='9.0' ry='7.0' fill='#EE8EC1' transform='rotate(14 38 58)'/><ellipse cx='48.5' cy='61.8' rx='5.5' ry='2.5' fill='#9C3A73' transform='rotate(113 48.5 61.8)'/><ellipse cx='28.3' cy='63.0' rx='5.7' ry='2.3' fill='#9C3A73' transform='rotate(238 28.3 63.0)'/><ellipse cx='38.0' cy='48.5' rx='4.8' ry='2.5' fill='#9C3A73' transform='rotate(360 38.0 48.5)'/><ellipse cx='84' cy='54' rx='9.3' ry='7.2' fill='#EE8EC1' transform='rotate(-4 84 54)'/><ellipse cx='94.6' cy='49.7' rx='5.6' ry='2.8' fill='#9C3A73' transform='rotate(424 94.6 49.7)'/><ellipse cx='78.8' cy='62.8' rx='5.2' ry='2.5' fill='#9C3A73' transform='rotate(566 78.8 62.8)'/><ellipse cx='75.8' cy='46.9' rx='6.1' ry='2.3' fill='#9C3A73' transform='rotate(676 75.8 46.9)'/><ellipse cx='14' cy='96' rx='7.4' ry='5.8' fill='#EE8EC1' transform='rotate(-13 14 96)'/><ellipse cx='8.8' cy='89.2' rx='6.0' ry='2.4' fill='#9C3A73' transform='rotate(328 8.8 89.2)'/><ellipse cx='23.3' cy='93.7' rx='5.9' ry='2.6' fill='#9C3A73' transform='rotate(433 23.3 93.7)'/><ellipse cx='16.1' cy='103.9' rx='6.3' ry='2.5' fill='#9C3A73' transform='rotate(527 16.1 103.9)'/><ellipse cx='4.3' cy='96.8' rx='5.2' ry='2.7' fill='#9C3A73' transform='rotate(624 4.3 96.8)'/><ellipse cx='58' cy='96' rx='8.3' ry='6.5' fill='#EE8EC1' transform='rotate(-17 58 96)'/><ellipse cx='66.3' cy='101.6' rx='5.3' ry='2.9' fill='#9C3A73' transform='rotate(129 66.3 101.6)'/><ellipse cx='52.0' cy='103.4' rx='5.4' ry='2.6' fill='#9C3A73' transform='rotate(214 52.0 103.4)'/><ellipse cx='52.3' cy='88.5' rx='6.1' ry='2.9' fill='#9C3A73' transform='rotate(328 52.3 88.5)'/><ellipse cx='64.9' cy='89.2' rx='5.3' ry='2.5' fill='#9C3A73' transform='rotate(400 64.9 89.2)'/><ellipse cx='102' cy='92' rx='9.2' ry='7.1' fill='#EE8EC1' transform='rotate(-16 102 92)'/><ellipse cx='113.0' cy='95.2' rx='5.8' ry='2.2' fill='#9C3A73' transform='rotate(109 113.0 95.2)'/><ellipse cx='91.0' cy='95.3' rx='4.9' ry='2.4' fill='#9C3A73' transform='rotate(250 91.0 95.3)'/><ellipse cx='99.8' cy='82.5' rx='5.6' ry='2.7' fill='#9C3A73' transform='rotate(349 99.8 82.5)'/><circle cx='40' cy='32' r='2.1' fill='#9C3A73'/><circle cx='86' cy='80' r='1.9' fill='#9C3A73'/><circle cx='112' cy='58' r='2.7' fill='#9C3A73'/><circle cx='30' cy='78' r='2.8' fill='#9C3A73'/><circle cx='76' cy='112' r='2.5' fill='#9C3A73'/><circle cx='6' cy='58' r='2.5' fill='#9C3A73'/><circle cx='50' cy='4' r='2.3' fill='#9C3A73'/></svg>`)}")`;
+// Tan leopard print, drawn as a repeating SVG (no image files needed).
+const LEOPARD = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='#EDBE98'/><ellipse cx='18' cy='20' rx='7.9' ry='6.2' fill='#D2915F' transform='rotate(-21 18 20)'/><ellipse cx='10.3' cy='14.3' rx='5.6' ry='2.5' fill='#4A2A1E' transform='rotate(312 10.3 14.3)'/><ellipse cx='24.8' cy='13.6' rx='5.5' ry='2.2' fill='#4A2A1E' transform='rotate(401 24.8 13.6)'/><ellipse cx='24.3' cy='26.8' rx='4.6' ry='2.3' fill='#4A2A1E' transform='rotate(502 24.3 26.8)'/><ellipse cx='9.9' cy='25.3' rx='6.2' ry='2.3' fill='#4A2A1E' transform='rotate(592 9.9 25.3)'/><ellipse cx='62' cy='14' rx='7.7' ry='6.0' fill='#D2915F' transform='rotate(10 62 14)'/><ellipse cx='71.6' cy='11.6' rx='5.3' ry='3.0' fill='#4A2A1E' transform='rotate(433 71.6 11.6)'/><ellipse cx='67.4' cy='21.0' rx='6.2' ry='2.4' fill='#4A2A1E' transform='rotate(508 67.4 21.0)'/><ellipse cx='53.2' cy='18.1' rx='4.7' ry='2.4' fill='#4A2A1E' transform='rotate(601 53.2 18.1)'/><ellipse cx='60.4' cy='5.8' rx='4.9' ry='2.7' fill='#4A2A1E' transform='rotate(711 60.4 5.8)'/><ellipse cx='104' cy='26' rx='8.6' ry='6.7' fill='#D2915F' transform='rotate(-7 104 26)'/><ellipse cx='92.9' cy='25.3' rx='4.6' ry='2.4' fill='#4A2A1E' transform='rotate(274 92.9 25.3)'/><ellipse cx='112.8' cy='20.4' rx='5.4' ry='2.5' fill='#4A2A1E' transform='rotate(413 112.8 20.4)'/><ellipse cx='106.0' cy='35.0' rx='5.4' ry='2.4' fill='#4A2A1E' transform='rotate(530 106.0 35.0)'/><ellipse cx='38' cy='58' rx='9.0' ry='7.0' fill='#D2915F' transform='rotate(14 38 58)'/><ellipse cx='48.5' cy='61.8' rx='5.5' ry='2.5' fill='#4A2A1E' transform='rotate(113 48.5 61.8)'/><ellipse cx='28.3' cy='63.0' rx='5.7' ry='2.3' fill='#4A2A1E' transform='rotate(238 28.3 63.0)'/><ellipse cx='38.0' cy='48.5' rx='4.8' ry='2.5' fill='#4A2A1E' transform='rotate(360 38.0 48.5)'/><ellipse cx='84' cy='54' rx='9.3' ry='7.2' fill='#D2915F' transform='rotate(-4 84 54)'/><ellipse cx='94.6' cy='49.7' rx='5.6' ry='2.8' fill='#4A2A1E' transform='rotate(424 94.6 49.7)'/><ellipse cx='78.8' cy='62.8' rx='5.2' ry='2.5' fill='#4A2A1E' transform='rotate(566 78.8 62.8)'/><ellipse cx='75.8' cy='46.9' rx='6.1' ry='2.3' fill='#4A2A1E' transform='rotate(676 75.8 46.9)'/><ellipse cx='14' cy='96' rx='7.4' ry='5.8' fill='#D2915F' transform='rotate(-13 14 96)'/><ellipse cx='8.8' cy='89.2' rx='6.0' ry='2.4' fill='#4A2A1E' transform='rotate(328 8.8 89.2)'/><ellipse cx='23.3' cy='93.7' rx='5.9' ry='2.6' fill='#4A2A1E' transform='rotate(433 23.3 93.7)'/><ellipse cx='16.1' cy='103.9' rx='6.3' ry='2.5' fill='#4A2A1E' transform='rotate(527 16.1 103.9)'/><ellipse cx='4.3' cy='96.8' rx='5.2' ry='2.7' fill='#4A2A1E' transform='rotate(624 4.3 96.8)'/><ellipse cx='58' cy='96' rx='8.3' ry='6.5' fill='#D2915F' transform='rotate(-17 58 96)'/><ellipse cx='66.3' cy='101.6' rx='5.3' ry='2.9' fill='#4A2A1E' transform='rotate(129 66.3 101.6)'/><ellipse cx='52.0' cy='103.4' rx='5.4' ry='2.6' fill='#4A2A1E' transform='rotate(214 52.0 103.4)'/><ellipse cx='52.3' cy='88.5' rx='6.1' ry='2.9' fill='#4A2A1E' transform='rotate(328 52.3 88.5)'/><ellipse cx='64.9' cy='89.2' rx='5.3' ry='2.5' fill='#4A2A1E' transform='rotate(400 64.9 89.2)'/><ellipse cx='102' cy='92' rx='9.2' ry='7.1' fill='#D2915F' transform='rotate(-16 102 92)'/><ellipse cx='113.0' cy='95.2' rx='5.8' ry='2.2' fill='#4A2A1E' transform='rotate(109 113.0 95.2)'/><ellipse cx='91.0' cy='95.3' rx='4.9' ry='2.4' fill='#4A2A1E' transform='rotate(250 91.0 95.3)'/><ellipse cx='99.8' cy='82.5' rx='5.6' ry='2.7' fill='#4A2A1E' transform='rotate(349 99.8 82.5)'/><circle cx='40' cy='32' r='2.1' fill='#4A2A1E'/><circle cx='86' cy='80' r='1.9' fill='#4A2A1E'/><circle cx='112' cy='58' r='2.7' fill='#4A2A1E'/><circle cx='30' cy='78' r='2.8' fill='#4A2A1E'/><circle cx='76' cy='112' r='2.5' fill='#4A2A1E'/><circle cx='6' cy='58' r='2.5' fill='#4A2A1E'/><circle cx='50' cy='4' r='2.3' fill='#4A2A1E'/></svg>`)}")`;
 
-// Chunky "3-D" button bevel, like an old operating system.
+// Yellow check (plaid), drawn as a repeating SVG.
+const CHECK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect width='36' height='36' fill='#F5C842'/><rect y='12' width='36' height='8' fill='#E0A92A' opacity='.75'/><rect x='12' width='8' height='36' fill='#E0A92A' opacity='.75'/><rect y='15' width='36' height='2' fill='#2B2A4A' opacity='.85'/><rect x='15' width='2' height='36' fill='#2B2A4A' opacity='.85'/><rect y='4' width='36' height='1' fill='#FFFFFF' opacity='.8'/><rect x='4' width='1' height='36' fill='#FFFFFF' opacity='.8'/><rect y='28' width='36' height='1.4' fill='#B5442E' opacity='.7'/><rect x='28' width='1.4' height='36' fill='#B5442E' opacity='.7'/></svg>`)}")`;
+
+// Soft, rounded button.
 const bevel = (bg: string) => ({
   background: bg,
-  border: `3px solid ${C.ink}`,
-  boxShadow: "inset 3px 3px 0 rgba(255,255,255,.55), inset -3px -3px 0 rgba(59,35,80,.22), 3px 3px 0 rgba(59,35,80,.35)",
+  border: `2px solid ${C.ink}`,
+  borderRadius: 999,
+  boxShadow: "inset 0 2px 0 rgba(255,255,255,.6), 0 3px 0 rgba(59,42,94,.35)",
 });
 
 /* ------------------------------------------------------------------ */
 /*  Rows of the rack                                                   */
 /* ------------------------------------------------------------------ */
 
-type ReelKey = "top" | "bottom" | "shoes" | "layer";
-const REELS: { key: ReelKey; label: string; cats: string[]; optional?: boolean; icon: typeof Shirt }[] = [
-  { key: "top", label: "Tops", cats: ["Tops", "Sweaters", "Dresses", "Jumpsuits", "Activewear", "Loungewear"], icon: Shirt },
-  { key: "bottom", label: "Bottoms", cats: ["Bottoms"], icon: Shirt },
-  { key: "shoes", label: "Shoes", cats: ["Shoes"], icon: Footprints },
-  { key: "layer", label: "Layers", cats: ["Outerwear"], optional: true, icon: Layers },
+type ReelKey = "top" | "bottom" | "layer" | "shoes" | "acc";
+const REELS: { key: ReelKey; label: string; cats: string[]; optional?: boolean }[] = [
+  { key: "top", label: "Tops", cats: ["Tops", "Sweaters", "Dresses", "Jumpsuits", "Activewear", "Loungewear"] },
+  { key: "bottom", label: "Bottoms", cats: ["Bottoms"] },
+  { key: "layer", label: "Outerwear", cats: ["Outerwear"], optional: true },
+  { key: "shoes", label: "Shoes", cats: ["Shoes"] },
+  { key: "acc", label: "Accessories", cats: ["Bags", "Accessories", "Jewelry"], optional: true },
 ];
+const EMPTY = { top: [], bottom: [], layer: [], shoes: [], acc: [] } as Record<ReelKey, ClosetItem[]>;
+
+// Simple line icons for the category buttons (drawn for this app).
+function CatIcon({ k, size = 30 }: { k: ReelKey; size?: number }) {
+  const p = { fill: "#C58BE8", stroke: "#3B2A5E", strokeWidth: 1.8, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  const line = { ...p, fill: "none" };
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden>
+      {k === "top" && <><path {...p} d="M11 5h3c.5 2 1.2 3 2 3s1.5-1 2-3h3l5 4-2.5 4.5L21 12v15H11V12l-2.5 1.5L6 9z" /><path {...line} d="M11 18h10" /></>}
+      {k === "bottom" && <><path {...p} d="M9 6h14l4 20H5z" /><path {...line} d="M9 10h14M13 10l-1.5 16M19 10l1.5 16" /></>}
+      {k === "layer" && <><path {...p} d="M11 4l5 5 5-5 6 3v20h-6V15l-5 4-5-4v12H5V7z" /><path {...line} d="M16 9v18M8 12v5M24 12v5" /><circle cx="16" cy="22" r="1" fill="#3B2A5E" /></>}
+      {k === "shoes" && <><path {...p} d="M4 23v-8c0-1.5 1-2 2-1.5 2 1 4 1.2 6-1l2-1.5c3 3.5 7 5 11 5.5 2.5.3 3.5 1.8 3.5 3.5V23z" /><path {...line} d="M4 23h24.5M14 12l1.5 2.5M11.5 14l1.5 2.5" /></>}
+      {k === "acc" && <><path {...line} d="M11.5 12c0-4 2-6.5 4.5-6.5S20.5 8 20.5 12" /><path {...p} d="M6 12h20l-1.5 15h-17z" /><rect x="14" y="16" width="4" height="3" rx="0.6" fill="#F3ECFE" stroke="#3B2A5E" strokeWidth="1.4" /></>}
+    </svg>
+  );
+}
+// A yellow check blazer and pleated skirt on a hanger (drawn for this app).
+function CheckOutfit({ size = 40 }: { size?: number }) {
+  const o = { stroke: "#3B2A5E", strokeWidth: 1.6, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  return (
+    <svg viewBox="0 0 60 92" width={size * 0.65} height={size} aria-hidden>
+      <defs>
+        <pattern id="ck" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#F5C842" />
+          <rect y="3" width="8" height="2" fill="#E0A92A" /><rect x="3" width="2" height="8" fill="#E0A92A" />
+          <rect y="3.7" width="8" height=".6" fill="#2B2A4A" /><rect x="3.7" width=".6" height="8" fill="#2B2A4A" />
+          <rect y="7" width="8" height=".4" fill="#fff" /><rect x="7" width=".4" height="8" fill="#fff" />
+        </pattern>
+      </defs>
+      <path {...o} fill="none" d="M27.5 9a2.5 2.5 0 1 1 2.5 2.5V14M30 14 12 21h36z" />
+      <path {...o} fill="url(#ck)" d="M21 18l9 4 9-4 10 5 1 25-6 1-1-14v18H17V35l-1 14-6-1 1-25z" />
+      <path {...o} fill="#F3ECFE" d="M26 21l4 15 4-15-4 1.5z" />
+      <path {...o} fill="none" d="M21 18l5 3 4 15M39 18l-5 3-4 15" />
+      <circle cx="30" cy="42" r="1.1" fill="#3B2A5E" /><circle cx="30" cy="47" r="1.1" fill="#3B2A5E" />
+      <path {...o} fill="url(#ck)" d="M18 58h24l7 26H11z" />
+      <path {...o} fill="none" d="M18 58h24M22 58l-3 26M26 58l-1.5 26M30 58v26M34 58l1.5 26M38 58l3 26" />
+    </svg>
+  );
+}
 const ONE_PIECE = ["Dresses", "Jumpsuits"];
 
 /* ------------------------------------------------------------------ */
@@ -98,37 +144,14 @@ function season(): string {
   return m <= 1 || m === 11 ? "WINTER" : m <= 4 ? "SPRING" : m <= 7 ? "SUMMER" : "FALL";
 }
 
-// Old-VCR style buttons: ◀◀ back · ▶ shuffle this row · ▶▶ forward
-function VcrButtons({ onBack, onPlay, onNext, disabled, label }: { onBack: () => void; onPlay: () => void; onNext: () => void; disabled: boolean; label: string }) {
-  const b = "grid h-8 flex-1 place-items-center rounded-[3px] text-[13px] font-bold leading-none disabled:opacity-40";
-  const style = { background: "linear-gradient(#E9E6F4, #B8B2D6)", border: "2px solid #241A3A", color: "#241A3A", boxShadow: "inset 1px 1px 0 #fff" };
-  return (
-    <div className="mt-1 flex gap-1">
-      <button className={b} style={style} onClick={onBack} disabled={disabled} aria-label={`Previous ${label}`}>◀◀</button>
-      <button className={b} style={{ ...style, background: "linear-gradient(#FFC2E2, #F27BC0)" }} onClick={onPlay} disabled={disabled} aria-label={`Shuffle ${label}`}>▶</button>
-      <button className={b} style={style} onClick={onNext} disabled={disabled} aria-label={`Next ${label}`}>▶▶</button>
-    </div>
-  );
-}
-
-function ScreenTile({ item, empty, flicker, onClick }: { item: ClosetItem | null; empty: string; flicker: boolean; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="block aspect-[4/3] w-full overflow-hidden rounded-[3px]"
-      style={{ background: "linear-gradient(#F3EEFB, #D8CDEF)", border: "2px solid #241A3A" }}>
-      {item?.image_path
-        ? <ClothingPhoto path={item.image_path} alt={item.title} backdrop="none" className={`transition ${flicker ? "blur-[2px]" : ""}`} />
-        : <span className="grid h-full place-items-center px-2 text-center text-xs text-[#5B4E78]" style={PIXEL}>{empty}</span>}
-    </button>
-  );
-}
-
-
 export default function MixPage() {
   const supabase = createClient();
   const [userId, setUserId] = useState<string | null>(null);
-  const [byReel, setByReel] = useState<Record<ReelKey, ClosetItem[]>>({ top: [], bottom: [], shoes: [], layer: [] });
-  const [idx, setIdx] = useState<Record<ReelKey, number>>({ top: 0, bottom: 0, shoes: 0, layer: -1 });
-  const [locked, setLocked] = useState<Record<ReelKey, boolean>>({ top: false, bottom: false, shoes: false, layer: false });
+  const [byReel, setByReel] = useState<Record<ReelKey, ClosetItem[]>>(EMPTY);
+  const [idx, setIdx] = useState<Record<ReelKey, number>>({ top: 0, bottom: 0, layer: -1, shoes: 0, acc: -1 });
+  const [locked, setLocked] = useState<Record<ReelKey, boolean>>({ top: false, bottom: false, layer: false, shoes: false, acc: false });
+  const [saved, setSaved] = useState<{ id: string; item_ids: string[] }[]>([]);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [tab, setTab] = useState<ReelKey>("top");
   const [spinning, setSpinning] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -141,10 +164,12 @@ export default function MixPage() {
       setUserId(user?.id ?? null);
       const { data } = await supabase.from("closet_items").select("*").eq("status", "closet");
       const items = (data ?? []) as ClosetItem[];
-      const r = { top: [], bottom: [], shoes: [], layer: [] } as Record<ReelKey, ClosetItem[]>;
+      const r = { top: [], bottom: [], layer: [], shoes: [], acc: [] } as Record<ReelKey, ClosetItem[]>;
       for (const reel of REELS) r[reel.key] = items.filter((i) => reel.cats.includes(i.category));
       setByReel(r);
       setLoading(false);
+      const { data: looks } = await supabase.from("saved_looks").select("id,item_ids").order("created_at", { ascending: false }).limit(12);
+      setSaved((looks ?? []) as { id: string; item_ids: string[] }[]);
     })();
     return () => timers.current.forEach(clearInterval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +184,7 @@ export default function MixPage() {
   const hearts = verdict ? Math.round(verdict.score / 20) : 0;
 
   // Monitor controls
-  const [extra, setExtra] = useState<"shoes" | "layer">("shoes");
+
   function step(k: ReelKey, dir: 1 | -1) {
     const n = byReel[k].length;
     if (!n || spinning) return;
@@ -174,18 +199,6 @@ export default function MixPage() {
     });
     setTab(k);
   }
-  function shuffleRow(k: ReelKey) {
-    const n = byReel[k].length;
-    if (!n || spinning) return;
-    setLogged(false);
-    let ticks = 0;
-    const t = setInterval(() => {
-      setIdx((s) => ({ ...s, [k]: Math.floor(Math.random() * n) }));
-      if (++ticks >= 8) clearInterval(t);
-    }, 70);
-    setTab(k);
-  }
-
   function choose(k: ReelKey, i: number) {
     if (spinning) return;
     setLogged(false);
@@ -247,188 +260,249 @@ export default function MixPage() {
   const list = byReel[tab];
   const tabReel = REELS.find((r) => r.key === tab)!;
   const flick = (k: ReelKey) => spinning && !locked[k];
+  const shown = current(tab);
+  const acc = current("acc");
+  const look = { layer, top, bottom: onePiece ? null : current("bottom"), shoes: current("shoes"), acc };
+
+  function stepCategory(dir: 1 | -1) {
+    const i = REELS.findIndex((r) => r.key === tab);
+    setTab(REELS[(i + dir + REELS.length) % REELS.length].key);
+  }
+
+  async function saveLook() {
+    if (!userId) return;
+    const ids = Object.values(look).filter(Boolean).map((i) => (i as ClosetItem).id);
+    if (ids.length < 2) { setSaveMsg("Pick at least two pieces first."); return; }
+    const { data, error } = await supabase.from("saved_looks").insert({ user_id: userId, item_ids: ids }).select("id,item_ids").single();
+    if (error) { setSaveMsg(/saved_looks/.test(error.message) ? "Run saved-looks.sql in Supabase to turn on saved looks." : error.message); return; }
+    setSaved((s) => [data as { id: string; item_ids: string[] }, ...s].slice(0, 12));
+    setSaveMsg("Look saved!");
+    setTimeout(() => setSaveMsg(null), 2000);
+  }
+
+  function loadLook(ids: string[]) {
+    if (spinning) return;
+    const next = { ...idx, layer: -1, acc: -1 };
+    for (const r of REELS) {
+      const i = byReel[r.key].findIndex((it) => ids.includes(it.id));
+      if (i >= 0) next[r.key] = i;
+    }
+    setIdx(next); setLogged(false);
+  }
+
+  async function deleteLook(id: string) {
+    await supabase.from("saved_looks").delete().eq("id", id);
+    setSaved((s) => s.filter((l) => l.id !== id));
+  }
+
+  const allItems = Object.values(byReel).flat();
+  const byId = (id: string) => allItems.find((i) => i.id === id);
+
+  const screenBtn = (on = false) => ({
+    ...PIXEL,
+    background: on ? "linear-gradient(#F6D8FF, #D7A6F0)" : "linear-gradient(#F8F3FF, #D9C7F5)",
+    border: "2px solid #3B2A5E",
+    boxShadow: "inset 0 1px 0 #fff, 0 2px 0 rgba(59,42,94,.3)",
+    borderRadius: 10,
+    color: "#3B2A5E",
+  });
+
+  const LookCell = ({ k, item, label }: { k: ReelKey; item: ClosetItem | null; label: string }) => (
+    <button onClick={() => setTab(k)} className="relative aspect-square overflow-hidden rounded-xl"
+      style={{ background: "linear-gradient(#F8F3FF, #E2D3F8)", border: `2px solid ${tab === k ? "#D9529F" : "#3B2A5E"}`, boxShadow: tab === k ? "0 0 0 2px #F27BC0" : undefined }}>
+      {item?.image_path
+        ? <ClothingPhoto path={item.image_path} alt={item.title} backdrop="none" className={flick(k) ? "blur-[2px]" : ""} />
+        : <span className="grid h-full place-items-center text-[10px] text-[#6B5A8E]" style={PIXEL}>{label}</span>}
+    </button>
+  );
 
   return (
-    <div className="-mx-4 -mt-4 rounded-none p-3 sm:p-5 md:mx-0 md:mt-0 md:rounded-2xl" style={{ backgroundImage: LEOPARD, backgroundSize: "120px 120px" }}>
-      {/* ---------- the window ---------- */}
-      <div className="overflow-hidden rounded-xl" style={{ background: C.body, border: `4px solid ${C.ink}`, boxShadow: "6px 6px 0 rgba(59,35,80,.35)" }}>
+    <div className="-mx-4 -mt-4 p-3 sm:p-5 md:mx-0 md:mt-0 md:rounded-2xl" style={{ backgroundImage: LEOPARD, backgroundSize: "120px 120px" }}>
+      {/* ================= the window ================= */}
+      <div className="relative overflow-hidden rounded-[22px]" style={{ background: "#DCCBF5", border: `3px solid ${C.ink}`, boxShadow: "inset 0 2px 0 rgba(255,255,255,.7), 0 6px 0 rgba(59,42,94,.3)" }}>
         {/* title bar */}
-        <div className="flex items-center gap-2 px-3 py-2" style={{ background: `linear-gradient(${C.title}, ${C.titleDark})`, borderBottom: `4px solid ${C.ink}` }}>
-          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
-            <path d="M13.8 10.2a2.2 2.2 0 1 1 2.2 2.2v2.1M16 14.5 5.5 22h21L16 14.5Z" fill="none" stroke="#FFC6E6" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span className="flex-1 truncate text-xl font-bold text-white sm:text-2xl" style={{ ...PIXEL, textShadow: `2px 2px 0 ${C.ink}` }}>
-            MyCloset <span className="hidden text-base font-medium opacity-80 sm:inline">— Mix &amp; Match{spinning ? " · spinning…" : ""}</span>
+        <div className="flex items-center gap-2 px-3 py-2 sm:px-4" style={{ background: "linear-gradient(#8F74D6, #6A50B2)", borderBottom: "3px solid #B9A3EE" }}>
+          <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden className="hidden shrink-0 sm:block"><path d="M13.5 9a2.5 2.5 0 1 1 2.5 2.5v2M16 13.5 4 21h24z" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span className="hidden whitespace-nowrap text-2xl text-white sm:inline" style={{ ...SERIF, textShadow: "0 2px 0 rgba(59,42,94,.5)" }}>MyCloset <span className="text-sm" style={PIXEL}>v1.0</span></span>
+          <span className="flex flex-1 items-center justify-center gap-3 text-lg tracking-[0.12em] text-white sm:text-3xl" style={{ ...BITS, textShadow: "0 2px 0 rgba(59,42,94,.5)" }}>
+            <span className="text-base">✦</span>OUTFIT PICKER<span className="text-base">✦</span>
           </span>
-          {["_", "□", "×"].map((g) => (
-            <span key={g} aria-hidden className="grid h-7 w-7 place-items-center rounded text-sm font-bold" style={{ ...bevel(C.well), ...PIXEL, color: C.ink, borderWidth: 2 }}>{g}</span>
-          ))}
+          <span className="flex gap-1.5" aria-hidden>
+            {["–", "□", "×"].map((g) => (
+              <span key={g} className="grid h-6 w-6 place-items-center rounded-md text-sm font-bold sm:h-8 sm:w-8 sm:text-base"
+                style={{ background: "linear-gradient(#F8F3FF, #CDB6F2)", border: "2px solid #3B2A5E", color: "#3B2A5E", boxShadow: "inset 0 1px 0 #fff" }}>{g}</span>
+            ))}
+          </span>
         </div>
+        <div style={{ backgroundImage: LEOPARD, backgroundSize: "120px 120px" }}>
+          <div>
+            {loading ? (
+              <div className="flex items-center gap-2 p-8 text-[#3B2A5E]" style={PIXEL}><Loader2 className="animate-spin" size={18} /> Loading closet…</div>
+            ) : (
+              <div className="relative grid gap-3 p-3 sm:p-4 md:grid-cols-[215px_1fr_210px]">
+                {/* -------- categories -------- */}
+                <div className="md:self-start md:space-y-3">
+                <div className="grid grid-cols-5 gap-1.5 rounded-2xl p-1.5 md:grid-cols-1 md:gap-2 md:p-2" style={{ background: "#DCCBF5", border: "2px solid #3B2A5E" }}>
+                  {REELS.map((r) => (
+                    <button key={r.key} onClick={() => setTab(r.key)} title={r.label}
+                      className="relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 md:flex-row md:gap-3 md:px-3 md:py-3" style={screenBtn(tab === r.key)}>
+                      <span className="md:hidden"><CatIcon k={r.key} /></span><span className="hidden md:inline"><CatIcon k={r.key} size={40} /></span>
+                      <span className="text-[9px] font-bold tracking-wide sm:text-[11px] md:text-lg md:tracking-normal md:whitespace-nowrap"><span className="sm:hidden">{({ top: "TOPS", bottom: "BOTTOMS", layer: "COATS", shoes: "SHOES", acc: "EXTRAS" } as Record<ReelKey, string>)[r.key]}</span><span className="hidden sm:inline md:hidden">{r.label.toUpperCase()}</span><span className="hidden md:inline">{r.label}</span></span>
+                      {locked[r.key] && <Lock size={11} className="absolute right-1 top-1" />}
+                    </button>
+                  ))}
+                </div>
 
-        {loading ? (
-          <div className="flex items-center gap-2 p-8" style={{ ...PIXEL, color: C.ink }}><Loader2 className="animate-spin" size={18} /> Loading closet…</div>
-        ) : (
-          <div className="flex flex-col gap-3 p-3 sm:p-4 md:grid md:grid-cols-[minmax(0,340px)_1fr] md:grid-rows-[1fr_auto] md:gap-4">
-            {/* ---------- the outfit (paper-doll) ---------- */}
-            <div className="order-1 rounded-xl p-3 md:order-none md:col-start-1 md:row-span-2 md:row-start-1" style={{ background: C.panel, border: `3px solid ${C.ink}` }}>
-              {/* ---- the monitor ---- */}
-              <div className="rounded-[26px] p-3 pb-2" style={{ background: "linear-gradient(#F1EBDD, #D9D0BC)", boxShadow: "inset 0 2px 0 #fff, inset 0 -3px 0 rgba(0,0,0,.12), 0 4px 0 rgba(59,35,80,.25)", border: `3px solid ${C.ink}` }}>
-                <div className="relative overflow-hidden rounded-[16px] p-1.5" style={{ background: "#16112A", boxShadow: "inset 0 0 18px rgba(0,0,0,.8)" }}>
-                  <div className="grid grid-cols-[13%_1fr_13%] overflow-hidden rounded-[11px]" style={{ background: "#C9B8E8" }}>
-                    <div aria-hidden style={{ backgroundImage: LEOPARD, backgroundSize: "60px 60px" }} />
-                    <div className="space-y-2 px-2 py-2" style={{ background: "#CFC3EC" }}>
-                      <div className="rounded-[3px] py-1 text-center text-[13px] font-bold tracking-[0.2em] text-white" style={{ ...PIXEL, background: "#3B2A7A", border: "2px solid #241A3A" }}>
-                        ★ {season()} PICKS ★
-                      </div>
-
-                      <div>
-                        <ScreenTile item={top} empty="No tops yet" flicker={flick("top")} onClick={() => setTab("top")} />
-                        <VcrButtons label="top" disabled={!byReel.top.length} onBack={() => step("top", -1)} onPlay={() => shuffleRow("top")} onNext={() => step("top", 1)} />
-                      </div>
-
-                      <div className={onePiece ? "opacity-40" : ""}>
-                        <ScreenTile item={onePiece ? null : current("bottom")} empty={onePiece ? "One-piece — no bottom needed" : "No bottoms yet"} flicker={flick("bottom")} onClick={() => setTab("bottom")} />
-                        <VcrButtons label="bottom" disabled={onePiece || !byReel.bottom.length} onBack={() => step("bottom", -1)} onPlay={() => shuffleRow("bottom")} onNext={() => step("bottom", 1)} />
-                      </div>
-
-                      <div>
-                        <ScreenTile item={current(extra)} empty={extra === "layer" ? "No layer" : "No shoes yet"} flicker={flick(extra)} onClick={() => setTab(extra)} />
-                        <VcrButtons label={extra === "layer" ? "layer" : "shoes"} disabled={!byReel[extra].length} onBack={() => step(extra, -1)} onPlay={() => shuffleRow(extra)} onNext={() => step(extra, 1)} />
-                      </div>
+                  <div className="hidden flex-col items-center rounded-2xl p-3 md:flex" style={{ backgroundImage: CHECK, backgroundSize: "36px 36px", border: "2px solid #3B2A5E" }}>
+                    <div className="grid place-items-center rounded-xl bg-[#F3ECFE] px-4 py-2" style={{ border: "2px solid #3B2A5E" }}>
+                      <CheckOutfit size={110} />
+                      <span className="mt-1 text-sm text-[#3B2A5E]" style={SERIF}>Totally a look</span>
                     </div>
-                    <div aria-hidden style={{ backgroundImage: LEOPARD, backgroundSize: "60px 60px", backgroundPosition: "30px 20px" }} />
+                  </div>
+                </div>
+
+                {/* -------- center: the piece you're browsing -------- */}
+                <div className="min-w-0">
+                  <div className="overflow-hidden rounded-2xl" style={{ border: "3px solid #3B2A5E" }}>
+                    <div className="flex items-center justify-between px-2 py-1 text-[11px] font-bold text-white" style={{ ...PIXEL, background: "#3B2A5E" }}>
+                      <span>{tabReel.label}</span>
+                      <span>{list.length ? `${idx[tab] >= 0 ? idx[tab] + 1 : "–"} / ${list.length}` : "0"}</span>
+                    </div>
+                    <div className="relative aspect-[4/5] md:aspect-[5/5]" style={{ background: "radial-gradient(110% 80% at 50% 35%, #E9DEFC, #B9A0EA)" }}>
+                      {shown?.image_path ? (
+                        <ClothingPhoto path={shown.image_path} alt={shown.title} backdrop="none" lazy={false} className={flick(tab) ? "blur-[3px]" : ""} />
+                      ) : (
+                        <div className="grid h-full place-items-center p-4 text-center text-sm text-[#6B5A8E]" style={PIXEL}>
+                          {list.length ? "None selected" : <>No {tabReel.label.toLowerCase()} yet — <Link href="/add" className="underline">add some</Link></>}
+                        </div>
+                      )}
+                      {shown && (
+                        <div className="absolute inset-x-0 bottom-0 truncate px-2 py-1 text-center text-xs text-white" style={{ ...PIXEL, background: "rgba(59,42,94,.75)" }}>{shown.title}</div>
+                      )}
+                      <button onClick={() => setLocked((l) => ({ ...l, [tab]: !l[tab] }))}
+                        className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-bold" style={screenBtn(locked[tab])}>
+                        {locked[tab] ? <Lock size={11} /> : <Unlock size={11} />} {locked[tab] ? "LOCKED" : "LOCK"}
+                      </button>
+                    </div>
                   </div>
 
-                  {/* bottom menu bar */}
-                  <div className="mt-1.5 flex items-stretch gap-1 rounded-[6px] p-1" style={{ background: "#2A1F4A" }}>
-                    <button onClick={() => spin(false)} disabled={spinning}
-                      className="rounded-[3px] px-3 py-1.5 text-sm font-bold tracking-wider text-white disabled:opacity-60"
-                      style={{ ...PIXEL, background: "linear-gradient(#7B6CFF, #4A38D6)", border: "2px solid #0E0A20", boxShadow: "inset 1px 1px 0 rgba(255,255,255,.5)" }}>
-                      {spinning ? "BROWSING…" : "BROWSE"}
-                    </button>
-                    {([["shoes", "SHOES"], ["layer", "LAYERS"]] as const).map(([k, l]) => (
-                      <button key={k} onClick={() => { setExtra(k); setTab(k); }}
-                        className="flex-1 rounded-[3px] px-1 text-[12px] font-bold tracking-wider"
-                        style={{ ...PIXEL, color: extra === k ? "#16112A" : "#E9E2FF", background: extra === k ? "#FFC2E2" : "transparent", border: `2px solid ${extra === k ? "#0E0A20" : "transparent"}` }}>
-                        {l}
-                      </button>
+                  {/* Arrows: previous/next category on the outside, previous/next piece inside */}
+                  <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                    {[
+                      { g: <svg viewBox="0 0 24 16" width="26" height="18" aria-hidden><path d="M12 2v12L3 8zM22 2v12l-9-6z" fill="currentColor" /></svg>, k: "pc", a: () => stepCategory(-1), l: "Previous category" },
+                      { g: <svg viewBox="0 0 24 16" width="26" height="18" aria-hidden><path d="M16 2v12L7 8z" fill="currentColor" /></svg>, k: "pi", a: () => step(tab, -1), l: "Previous piece" },
+                      { g: <svg viewBox="0 0 24 16" width="26" height="18" aria-hidden><path d="M8 2v12l9-6z" fill="currentColor" /></svg>, k: "ni", a: () => step(tab, 1), l: "Next piece" },
+                      { g: <svg viewBox="0 0 24 16" width="26" height="18" aria-hidden><path d="M2 2v12l9-6zM12 2v12l9-6z" fill="currentColor" /></svg>, k: "nc", a: () => stepCategory(1), l: "Next category" },
+                    ].map((b) => (
+                      <button key={b.k} onClick={b.a} aria-label={b.l} title={b.l} disabled={spinning}
+                        className="grid h-9 place-items-center disabled:opacity-50" style={{ ...screenBtn(), borderRadius: 999 }}>{b.g}</button>
                     ))}
                   </div>
 
-                  {/* screen glass: scanlines + glare */}
-                  <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[16px]"
-                    style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,.045) 0 1px, transparent 1px 3px), radial-gradient(120% 80% at 30% 10%, rgba(255,255,255,.18), transparent 55%)" }} />
-                </div>
-                {/* monitor chin */}
-                <div className="mt-1.5 flex items-center justify-between px-2">
-                  <span className="text-[11px] font-bold tracking-widest text-[#6B6150]" style={PIXEL}>MYCLOSET 95</span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full" style={{ background: spinning ? "#F2C14E" : "#5BD67A", boxShadow: `0 0 6px ${spinning ? "#F2C14E" : "#5BD67A"}` }} />
-                    <span className="h-3 w-6 rounded-sm" style={{ background: "#CFC6B2", boxShadow: "inset 0 1px 1px rgba(0,0,0,.2)" }} />
-                  </span>
-                </div>
-              </div>
-
-              {/* verdict */}
-              <div className="mt-3 rounded-lg p-3 text-center" style={{ background: C.well, border: `3px solid ${C.ink}` }}>
-                {spinning ? (
-                  <div className="animate-pulse py-2 text-2xl font-bold" style={{ ...PIXEL, color: C.title }}>Rotating rack…</div>
-                ) : verdict ? (
-                  <>
-                    <div className="text-3xl font-bold tracking-wide" style={{ ...PIXEL, color: verdict.match ? "#3E8E57" : "#D0433A" }}>
-                      {verdict.match ? "MATCH!" : "CLASH!"}
-                    </div>
-                    <div className="my-1 flex justify-center gap-1" aria-label={`Score ${verdict.score} of 100`}>
-                      {[0, 1, 2, 3, 4].map((h) => (
-                        <Heart key={h} size={20} strokeWidth={2.5} color={C.ink} fill={h < hearts ? C.pink : "transparent"} />
+                  {/* jump straight to a piece */}
+                  {list.length > 0 && (
+                    <div className="mt-1.5 flex gap-1.5 overflow-x-auto rounded-xl p-1" style={{ background: "#C9B2EE", border: "2px solid #3B2A5E" }}>
+                      {tabReel.optional && (
+                        <button onClick={() => choose(tab, -1)} className="grid h-12 w-12 flex-shrink-0 place-items-center rounded-lg text-[9px] font-bold"
+                          style={{ ...screenBtn(idx[tab] === -1) }}><Ban size={14} />NONE</button>
+                      )}
+                      {list.map((it, i) => (
+                        <button key={it.id} onClick={() => choose(tab, i)} title={it.title} className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg"
+                          style={{ background: "#F8F3FF", border: `2px solid ${idx[tab] === i ? "#D9529F" : "#3B2A5E"}`, boxShadow: idx[tab] === i ? "0 0 0 2px #F27BC0" : undefined }}>
+                          <ClothingPhoto path={it.image_path} alt={it.title} backdrop="none" />
+                        </button>
                       ))}
                     </div>
-                    <ul className="mt-1 space-y-0.5 text-left text-[13px]" style={{ color: C.ink }}>
-                      {verdict.lines.map((l) => (
-                        <li key={l.text} className="flex gap-1.5"><span style={{ color: l.ok ? "#3E8E57" : "#D0433A" }}>{l.ok ? "✓" : "✗"}</span><span className="first-letter:uppercase">{l.text}</span></li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <div className="py-2 text-lg" style={{ ...PIXEL, color: C.ink }}>Pick a few pieces!</div>
-                )}
-              </div>
-            </div>
+                  )}
+                </div>
 
-            {/* ---------- the picker ---------- */}
-            <div className="order-3 flex min-w-0 flex-col md:order-none md:col-start-2 md:row-start-1">
-              <h1 className="mb-3 text-center text-3xl font-bold sm:text-4xl" style={{ ...PIXEL, color: C.ink }}>Pick an Outfit!</h1>
+                {/* -------- current look -------- */}
+                <div className="rounded-2xl p-2 md:self-start" style={{ background: "#C9B2EE", border: "2px solid #3B2A5E" }}>
+                  <div className="mb-2 text-center text-2xl text-[#3B2A5E]" style={SERIF}>Current Look</div>
+                  <div className="grid grid-cols-3 gap-1.5 md:grid-cols-2">
+                    <LookCell k="layer" item={look.layer} label="no layer" />
+                    <LookCell k="top" item={look.top} label="top" />
+                    <LookCell k="bottom" item={look.bottom} label={onePiece ? "one-piece" : "bottom"} />
+                    <LookCell k="shoes" item={look.shoes} label="shoes" />
+                    <LookCell k="acc" item={look.acc} label="no extras" />
+                    <div className="grid aspect-square place-items-center rounded-xl text-center" style={{ background: "#3B2A5E", border: "2px solid #3B2A5E" }}>
+                      {spinning ? <span className="animate-pulse text-[10px] text-[#EDE3FF]" style={PIXEL}>…</span> : verdict ? (
+                        <div>
+                          <div className="text-[11px] font-bold" style={{ ...PIXEL, color: verdict.match ? "#F3C6F0" : "#FFB39E" }}>{verdict.match ? "LOVE IT" : "NOT QUITE"}</div>
+                          <div className="mt-0.5 flex justify-center gap-px">{[0, 1, 2, 3, 4].map((h) => <Heart key={h} size={9} color="#F3C6F0" fill={h < hearts ? "#F27BC0" : "transparent"} />)}</div>
+                        </div>
+                      ) : <span className="text-[9px] text-[#EDE3FF]" style={PIXEL}>PICK 2+</span>}
+                    </div>
+                  </div>
+                </div>
 
-              {missing.length > 0 && (
-                <p className="mb-3 rounded-lg px-3 py-2 text-sm" style={{ background: C.well, border: `2px solid ${C.ink}`, color: C.ink }}>
-                  Add some {missing.join(", ")} to fill the rack — <Link href="/add" className="font-semibold underline underline-offset-2">add to closet</Link>.
-                </p>
-              )}
-
-              {/* category tabs */}
-              <div className="mb-2 grid grid-cols-4 gap-1.5">
-                {REELS.map((r) => {
-                  const on = tab === r.key;
-                  return (
-                    <button key={r.key} onClick={() => setTab(r.key)} className="relative rounded-lg px-1 py-2 text-sm font-medium sm:text-base"
-                      style={{ ...bevel(on ? C.pink : C.well), ...PIXEL, color: C.ink }}>
-                      {r.label}
-                      {locked[r.key] && <Lock size={12} className="absolute right-1 top-1" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* grid of choices */}
-              <div className="flex-1 rounded-xl p-2" style={{ background: C.well, border: `3px solid ${C.ink}` }}>
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <span className="text-sm" style={{ ...PIXEL, color: C.ink }}>{list.length} {tabReel.label.toLowerCase()}</span>
-                  <button onClick={() => setLocked((l) => ({ ...l, [tab]: !l[tab] }))}
-                    className="flex items-center gap-1 rounded-md px-2 py-1 text-sm"
-                    style={{ ...bevel(locked[tab] ? C.pink : "#fff"), ...PIXEL, color: C.ink, borderWidth: 2 }}>
-                    {locked[tab] ? <Lock size={13} /> : <Unlock size={13} />} {locked[tab] ? "Locked" : "Lock for spins"}
+                {/* -------- bottom buttons -------- */}
+                <div className="grid grid-cols-2 gap-2 md:col-span-3 md:mx-auto md:w-[80%]">
+                  <button onClick={() => spin(false)} disabled={spinning} className="rounded-2xl px-2 py-3 text-base italic text-[#2A1E45] disabled:opacity-70 sm:text-2xl lg:text-3xl"
+                    style={{ ...PIXEL, background: "linear-gradient(#F8F3FF, #D9C7F5)", border: "2px solid #3B2A5E", boxShadow: "inset 0 2px 0 rgba(255,255,255,.45), 0 3px 0 rgba(59,42,94,.4)" }}>
+                    <span className="inline-flex items-center gap-3 whitespace-nowrap"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden className="hidden sm:block"><path d="M13.5 9a2.5 2.5 0 1 1 2.5 2.5v2M16 13.5 4 21h24z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg> {spinning ? "Browsing…" : "Browse Outfits"}</span>
+                  </button>
+                  <button onClick={saveLook} disabled={spinning} className="rounded-2xl px-2 py-3 text-base italic text-[#2A1E45] disabled:opacity-70 sm:text-2xl lg:text-3xl"
+                    style={{ ...PIXEL, background: "linear-gradient(#F8F3FF, #D9C7F5)", border: "2px solid #3B2A5E", color: "#3B2A5E", boxShadow: "inset 0 2px 0 #fff, 0 3px 0 rgba(59,42,94,.4)" }}>
+                    <span className="inline-flex items-center gap-2 whitespace-nowrap"><Heart size={24} fill={saveMsg === "Look saved!" ? "#F27BC0" : "transparent"} /> {saveMsg === "Look saved!" ? "Saved!" : "Save Look"}</span>
                   </button>
                 </div>
-                <div className="grid max-h-[420px] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
-                  {tabReel.optional && (
-                    <button onClick={() => choose(tab, -1)} className="grid aspect-square place-items-center rounded-lg"
-                      style={{ background: C.panel, border: `3px solid ${idx[tab] === -1 ? C.pinkDark : C.ink}`, boxShadow: idx[tab] === -1 ? `0 0 0 3px ${C.pink}` : undefined }}>
-                      <span className="flex flex-col items-center gap-1 text-xs" style={{ ...PIXEL, color: C.ink }}><Ban size={20} /> None</span>
-                    </button>
-                  )}
-                  {list.map((it, i) => {
-                    const on = idx[tab] === i;
-                    return (
-                      <button key={it.id} onClick={() => choose(tab, i)} title={it.title}
-                        className="aspect-square overflow-hidden rounded-lg"
-                        style={{ background: C.panel, border: `3px solid ${on ? C.pinkDark : C.ink}`, boxShadow: on ? `0 0 0 3px ${C.pink}` : undefined }}>
-                        <ClothingPhoto path={it.image_path} alt={it.title} backdrop="none" />
-                      </button>
-                    );
-                  })}
-                  {!list.length && (
-                    <p className="col-span-full py-8 text-center text-sm" style={{ color: C.ink }}>
-                      Nothing here yet — <Link href="/add" className="underline">add some</Link>.
-                    </p>
-                  )}
-                </div>
               </div>
-
-            </div>
-              {/* big buttons */}
-            <div className="order-2 grid grid-cols-2 gap-2 md:order-none md:col-start-2 md:row-start-2">
-              <button onClick={() => spin(true)} disabled={spinning} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-60 sm:text-lg"
-                style={{ ...bevel(C.panel), ...PIXEL, color: C.ink }}>
-                <Sparkles size={18} /> Match me
-              </button>
-              <button onClick={wear} disabled={!verdict || spinning || logged} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-70 sm:text-lg"
-                style={{ ...bevel(logged ? "#9FD8AE" : C.pink), ...PIXEL, color: C.ink }}>
-                <Check size={18} /> {logged ? "Logged!" : "Wear This!"}
-              </button>
-            </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
+
+      {/* ================= below the window ================= */}
+      {!loading && (
+        <div className="mt-4 space-y-3 rounded-xl p-3" style={{ background: C.body, border: `3px solid ${C.ink}` }}>
+          {missing.length > 0 && (
+            <p className="rounded-lg px-3 py-2 text-sm" style={{ background: C.well, border: `2px solid ${C.ink}`, color: C.ink }}>
+              Add some {missing.join(", ")} to fill the closet — <Link href="/add" className="font-semibold underline underline-offset-2">add to closet</Link>.
+            </p>
+          )}
+          {saveMsg && saveMsg !== "Look saved!" && <p className="text-sm text-[#B0302A]">{saveMsg}</p>}
+
+          {verdict && !spinning && (
+            <ul className="grid gap-x-4 gap-y-0.5 rounded-lg p-3 text-[13px] sm:grid-cols-2" style={{ background: C.well, border: `2px solid ${C.ink}`, color: C.ink }}>
+              {verdict.lines.map((l) => (
+                <li key={l.text} className="flex gap-1.5"><span style={{ color: l.ok ? "#3E8E57" : "#D0433A" }}>{l.ok ? "✓" : "✗"}</span><span className="first-letter:uppercase">{l.text}</span></li>
+              ))}
+            </ul>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => spin(true)} disabled={spinning} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-60"
+              style={{ ...bevel(C.panel), ...PIXEL, color: C.ink }}>
+              <Sparkles size={18} /> Match me
+            </button>
+            <button onClick={wear} disabled={!verdict || spinning || logged} className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-base font-bold disabled:opacity-70"
+              style={{ ...bevel(logged ? "#9FD8AE" : C.pink), ...PIXEL, color: C.ink }}>
+              <Check size={18} /> {logged ? "Logged!" : "Wear This!"}
+            </button>
+          </div>
+
+          {saved.length > 0 && (
+            <div>
+              <div className="mb-1.5 text-lg" style={{ ...SERIF, color: C.ink }}>Saved looks</div>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {saved.map((l) => (
+                  <div key={l.id} className="relative flex-shrink-0">
+                    <button onClick={() => loadLook(l.item_ids)} className="grid h-20 w-20 grid-cols-2 gap-0.5 overflow-hidden rounded-lg p-0.5"
+                      style={{ background: "#F8F3FF", border: `2px solid ${C.ink}` }} title="Load this look">
+                      {l.item_ids.slice(0, 4).map((id) => {
+                        const it = byId(id);
+                        return <div key={id} className="overflow-hidden">{it ? <ClothingPhoto path={it.image_path} alt={it.title} backdrop="none" /> : null}</div>;
+                      })}
+                    </button>
+                    <button onClick={() => deleteLook(l.id)} aria-label="Delete look" className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: C.ink }}>×</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

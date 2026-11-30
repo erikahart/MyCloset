@@ -126,8 +126,8 @@ export default function ItemPage() {
                 <button onClick={() => photoAction("Switching back…", () => restoreOriginalPhoto(supabase, item))} disabled={!!cleaning} className={btnGhost}>
                   <Undo2 size={15} /> Use original photo
                 </button>
-                <button onClick={() => photoAction("Redoing cutout…", (p) => cleanupItemPhoto(supabase, item, p))} disabled={!!cleaning} className={btnGhost}>
-                  <Wand2 size={15} className="text-rose" /> Redo cutout
+                <button onClick={() => photoAction("Redoing cutout in detail…", (p) => cleanupItemPhoto(supabase, item, p, "best"))} disabled={!!cleaning} className={btnGhost}>
+                  <Wand2 size={15} className="text-rose" /> Redo cutout (detailed)
                 </button>
               </>
             )}

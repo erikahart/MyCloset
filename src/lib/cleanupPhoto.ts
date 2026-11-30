@@ -21,13 +21,15 @@ async function setPath(supabase: SupabaseClient, id: string, path: string) {
  * (abc.jpg stays, abc.cut.webp is added) so it can be restored any time.
  * Also works on a cutout that still has its original — that re-does the cutout.
  */
-export async function cleanupItemPhoto(supabase: SupabaseClient, item: Item, onProgress?: (label: string) => void): Promise<string> {
+export async function cleanupItemPhoto(
+  supabase: SupabaseClient, item: Item, onProgress?: (label: string) => void, quality: "fast" | "best" = "fast",
+): Promise<string> {
   if (!item.image_path) throw new Error("No photo");
   const original = isCutout(item.image_path) ? originalOf(item.image_path) : item.image_path;
   if (!original) return item.image_path; // older cutout without a saved original
   const res = await fetch(photoUrl(original)!, { cache: "no-store" });
   if (!res.ok) throw new Error("Couldn't load the original photo");
-  const cut = await cutout(await res.blob(), onProgress);
+  const cut = await cutout(await res.blob(), onProgress, quality);
   const path = cutPathFor(original, cut);
   await upload(supabase, path, cut);
   await setPath(supabase, item.id, path);
