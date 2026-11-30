@@ -98,6 +98,8 @@ export default function OutfitFigure({
   }, [key]);
 
   const ready = entries.length > 0 && entries.every((e) => infos[e.url]) && size.w > 0;
+  let form: { neckTop: number; torsoW: number; shoulderY: number; floor: number } | null = null;
+  let formPx: { cx: number; neckTop: number; torsoW: number; shoulderY: number; floor: number; bottomY: number } | null = null;
   const placed: { k: Slot; it: ClosetItem; url: string; info: Info; r: Box; s: number; z: number }[] = [];
 
   if (ready) {
@@ -105,7 +107,7 @@ export default function OutfitFigure({
     const get = (k: Slot) => entries.find((e) => e.k === k);
     const top = get("top"), bottom = get("bottom"), shoes = get("shoes"), layer = get("layer"), acc = get("acc");
     let y = 0;
-    const rects: Partial<Record<Slot, { r: Box; s: number }>> = {};
+    const rects: Partial<Record<Slot | "form", { r: Box; s: number }>> = {};
 
     if (top) {
       const f = onePiece ? fit(infos[top.url], 0.46 * U, 0.66 * U) : fit(infos[top.url], 0.44 * U, 0.36 * U);
@@ -123,11 +125,21 @@ export default function OutfitFigure({
       y += f.h;
     }
     if (layer) {
+      // Worn open over the top: as wide as the shoulders plus a little.
       const ref = rects.top?.r ?? rects.bottom?.r;
-      const f = fit(infos[layer.url], 0.56 * U, onePiece ? 0.5 * U : 0.46 * U);
-      const ly = ref ? ref.y - 0.02 * U : 0;
+      const maxW = ref ? Math.max(ref.w * 1.2, 0.3 * U) : 0.5 * U;
+      const f = fit(infos[layer.url], Math.min(maxW, 0.6 * U), 0.55 * U);
+      const ly = ref ? ref.y - 0.015 * U : 0;
       rects.layer = { r: { x: -f.w / 2, y: ly, w: f.w, h: f.h }, s: f.s };
       y = Math.max(y, ly + f.h);
+    }
+    // Dress form behind the clothes: neck above the top, stand down to the floor.
+    const first = rects.top?.r ?? rects.layer?.r ?? rects.bottom?.r;
+    if (first) {
+      const neckTop = first.y - 0.09 * U;
+      const torsoW = (rects.top?.r.w ?? rects.bottom?.r.w ?? 0.3 * U) * 0.42;
+      form = { neckTop, torsoW, shoulderY: first.y + 0.02 * U, floor: y + 0.015 * U };
+      rects.form = { r: { x: -torsoW / 2, y: neckTop, w: torsoW, h: y + 0.03 * U - neckTop }, s: 1 };
     }
     if (acc) {
       const f = fit(infos[acc.url], 0.2 * U, 0.2 * U);
@@ -144,7 +156,11 @@ export default function OutfitFigure({
     const pad = 0.05;
     const k = Math.min((size.w * (1 - 2 * pad)) / (maxX - minX), (size.h * (1 - 2 * pad)) / (maxY - minY));
     const ox = (size.w - (maxX - minX) * k) / 2 - minX * k, oy = (size.h - (maxY - minY) * k) / 2 - minY * k;
-    const order: Slot[] = ["layer", "bottom", "shoes", "top", "acc"];
+    if (form) {
+      const hem = Math.max(rects.top ? rects.top.r.y + rects.top.r.h : 0, rects.bottom ? rects.bottom.r.y + rects.bottom.r.h * 0.6 : 0);
+      formPx = { cx: ox, neckTop: oy + form.neckTop * k, torsoW: form.torsoW * k, shoulderY: oy + form.shoulderY * k, floor: oy + form.floor * k, bottomY: oy + hem * k };
+    }
+    const order: Slot[] = ["bottom", "shoes", "top", "layer", "acc"];
     for (const slot of order) {
       const v = rects[slot]; const e = get(slot);
       if (!v || !e) continue;
@@ -161,7 +177,46 @@ export default function OutfitFigure({
       {!entries.length && (
         <div className="grid h-full place-items-center p-4 text-center text-sm text-[#6B5A8E]">Pick some pieces — or hit Browse Outfits</div>
       )}
-      {placed.map(({ k, it, url, info, r, s, z }) => (
+      {formPx && (
+        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 0 }}>
+          {(() => {
+            const { cx, neckTop, torsoW, shoulderY, floor, bottomY } = formPx;
+            const nw = torsoW * 0.34, sw = torsoW * 0.72;
+            const torso = `M${cx - nw / 2},${neckTop + nw * 0.9} L${cx - nw / 2},${shoulderY - nw * 0.3}
+              C${cx - sw * 0.9},${shoulderY} ${cx - sw},${shoulderY + nw} ${cx - sw * 0.85},${shoulderY + sw * 0.9}
+              C${cx - sw * 0.6},${shoulderY + sw * 1.6} ${cx - sw * 0.8},${shoulderY + sw * 2.1} ${cx - sw * 0.7},${shoulderY + sw * 2.4}
+              L${cx + sw * 0.7},${shoulderY + sw * 2.4}
+              C${cx + sw * 0.8},${shoulderY + sw * 2.1} ${cx + sw * 0.6},${shoulderY + sw * 1.6} ${cx + sw * 0.85},${shoulderY + sw * 0.9}
+              C${cx + sw},${shoulderY + nw} ${cx + sw * 0.9},${shoulderY} ${cx + nw / 2},${shoulderY - nw * 0.3}
+              L${cx + nw / 2},${neckTop + nw * 0.9} Z`;
+            const poleTop = Math.min(bottomY, shoulderY + sw * 2.4);
+            return (
+              <g>
+                <rect x={cx - 2.5} y={poleTop} width={5} height={Math.max(0, floor - poleTop)} rx={2} fill="#6B4A3A" />
+                <ellipse cx={cx} cy={floor} rx={sw * 0.75} ry={Math.max(3, sw * 0.12)} fill="#6B4A3A" opacity={0.85} />
+                <path d={torso} fill="#F4ECE2" stroke="#3B2A5E" strokeOpacity={0.35} strokeWidth={1.5} />
+                <ellipse cx={cx} cy={neckTop + nw * 0.9} rx={nw / 2} ry={nw * 0.22} fill="#E7DCCD" stroke="#3B2A5E" strokeOpacity={0.35} strokeWidth={1.2} />
+                <circle cx={cx} cy={neckTop + nw * 0.35} r={nw * 0.28} fill="#6B4A3A" />
+              </g>
+            );
+          })()}
+        </svg>
+      )}
+      {placed.map(({ k, it, url, info, r, s, z }) => k === "layer" && placed.some((p) => p.k === "top") ? (
+        // Jacket worn open: left and right halves over the shoulders, the top shows down the middle.
+        <button key={k} onClick={() => onPick(k)} title={it.title} aria-label={it.title}
+          className="absolute transition-[filter] duration-200"
+          style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: z,
+            filter: active === k ? "drop-shadow(0 0 5px #F27BC0) drop-shadow(0 0 2px #fff)" : "drop-shadow(2px 4px 5px rgba(59,42,94,.3))" }}>
+          {(["inset(0 57% 0 0)", "inset(0 0 0 57%)"] as const).map((clip) => (
+            <span key={clip} className="absolute inset-0 overflow-hidden" style={{ clipPath: clip }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt="" draggable={false} className={blur(k) ? "blur-[3px]" : ""}
+                style={{ position: "absolute", maxWidth: "none", width: info.nw * s, height: info.nh * s, left: -info.bb.x * s, top: -info.bb.y * s }} />
+            </span>
+          ))}
+        </button>
+      ) : (
         <button key={k} onClick={() => onPick(k)} title={it.title} aria-label={it.title}
           className="absolute overflow-visible transition-[filter] duration-200"
           style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: z,
