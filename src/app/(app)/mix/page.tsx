@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import ClothingPhoto from "@/components/ClothingPhoto";
+import OutfitFigure from "@/components/OutfitFigure";
 import type { ClosetItem } from "@/types";
 import { Check, Loader2, Lock, Unlock, Sparkles, Heart, Ban } from "lucide-react";
 
@@ -153,6 +154,7 @@ export default function MixPage() {
   const [saved, setSaved] = useState<{ id: string; item_ids: string[] }[]>([]);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [tab, setTab] = useState<ReelKey>("top");
+  const [view, setView] = useState<"look" | "piece">("look");
   const [spinning, setSpinning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [logged, setLogged] = useState(false);
@@ -365,11 +367,22 @@ export default function MixPage() {
                 <div className="min-w-0">
                   <div className="overflow-hidden rounded-2xl" style={{ border: "3px solid #3B2A5E" }}>
                     <div className="flex items-center justify-between px-2 py-1 text-[11px] font-bold text-white" style={{ ...PIXEL, background: "#3B2A5E" }}>
-                      <span>{tabReel.label}</span>
+                      <span className="flex items-center gap-1">
+                        {(["look", "piece"] as const).map((v) => (
+                          <button key={v} onClick={() => setView(v)} className="rounded-md px-2 py-0.5 text-[11px]"
+                            style={view === v ? { background: "#F3ECFE", color: "#3B2A5E" } : { background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,.5)" }}>
+                            {v === "look" ? "Whole look" : tabReel.label}
+                          </button>
+                        ))}
+                      </span>
                       <span>{list.length ? `${idx[tab] >= 0 ? idx[tab] + 1 : "–"} / ${list.length}` : "0"}</span>
                     </div>
                     <div className="relative aspect-[4/5] md:aspect-[5/5]" style={{ background: "radial-gradient(110% 80% at 50% 35%, #E9DEFC, #B9A0EA)" }}>
-                      {shown?.image_path ? (
+                      {view === "look" ? (
+                        <div className="absolute inset-0 bottom-[7%]">
+                          <OutfitFigure pieces={look} onePiece={onePiece} active={tab} blur={flick} onPick={setTab} />
+                        </div>
+                      ) : shown?.image_path ? (
                         <ClothingPhoto path={shown.image_path} alt={shown.title} backdrop="none" lazy={false} className={flick(tab) ? "blur-[3px]" : ""} />
                       ) : (
                         <div className="grid h-full place-items-center p-4 text-center text-sm text-[#6B5A8E]" style={PIXEL}>
@@ -377,7 +390,7 @@ export default function MixPage() {
                         </div>
                       )}
                       {shown && (
-                        <div className="absolute inset-x-0 bottom-0 truncate px-2 py-1 text-center text-xs text-white" style={{ ...PIXEL, background: "rgba(59,42,94,.75)" }}>{shown.title}</div>
+                        <div className="absolute inset-x-0 bottom-0 truncate px-2 py-1 text-center text-xs text-white" style={{ ...PIXEL, background: "rgba(59,42,94,.75)" }}>{view === "look" ? `${tabReel.label}: ${shown.title}` : shown.title}</div>
                       )}
                       <button onClick={() => setLocked((l) => ({ ...l, [tab]: !l[tab] }))}
                         className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-bold" style={screenBtn(locked[tab])}>
