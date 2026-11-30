@@ -17,8 +17,9 @@ type Info = { nw: number; nh: number; bb: Box };
 
 const cache = new Map<string, Info>();
 
-function measure(url: string, cut: boolean): Promise<Info> {
-  const hit = cache.get(url);
+function measure(url: string, cut: boolean, hanger = false): Promise<Info> {
+  const ck = url + (hanger ? "#h" : "");
+  const hit = cache.get(ck);
   if (hit) return Promise.resolve(hit);
   return new Promise((resolve) => {
     const img = new Image();
@@ -45,11 +46,19 @@ function measure(url: string, cut: boolean): Promise<Info> {
           while (y1 > y0 && rows[y1] < minR) y1--;
           while (x0 < cw && cols[x0] < minC) x0++;
           while (x1 > x0 && cols[x1] < minC) x1--;
+          // Hanger hook: thin rows at the very top (much narrower than the garment) — skip them.
+          if (hanger) {
+            const widest = Math.max(...rows.slice(y0, y1 + 1));
+            const limit = y0 + Math.round((y1 - y0) * 0.22);
+            let y = y0;
+            while (y < limit && rows[y] < widest * 0.3) y++;
+            if (y < limit) y0 = y;
+          }
           if (x1 >= x0 && y1 >= y0) bb = { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k };
         } catch { /* image not readable — use the whole frame */ }
       }
       const info = { nw, nh, bb };
-      cache.set(url, info);
+      cache.set(ck, info);
       resolve(info);
     };
     img.onerror = () => resolve({ nw: 1, nh: 1, bb: { x: 0, y: 0, w: 1, h: 1 } });
@@ -90,7 +99,7 @@ export default function OutfitFigure({
 
   useEffect(() => {
     let live = true;
-    Promise.all(entries.map((e) => measure(e.url, e.cut).then((i) => [e.url, i] as const))).then((r) => {
+    Promise.all(entries.map((e) => measure(e.url, e.cut, e.k === "top" || e.k === "layer").then((i) => [e.url, i] as const))).then((r) => {
       if (live) setInfos(Object.fromEntries(r));
     });
     return () => { live = false; };

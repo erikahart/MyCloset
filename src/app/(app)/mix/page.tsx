@@ -1,7 +1,7 @@
 "use client";
 import "@fontsource/pixelify-sans/500.css";
 import "@fontsource/pixelify-sans/700.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import ClothingPhoto from "@/components/ClothingPhoto";
@@ -71,11 +71,12 @@ function CatIcon({ k, size = 30 }: { k: ReelKey; size?: number }) {
 }
 // A yellow check blazer and pleated skirt on a hanger (drawn for this app).
 function CheckOutfit({ size = 40 }: { size?: number }) {
+  const pid = "ck" + useId().replace(/:/g, "");
   const o = { stroke: "#3B2A5E", strokeWidth: 1.6, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
   return (
     <svg viewBox="0 0 60 92" width={size * 0.65} height={size} aria-hidden>
       <defs>
-        <pattern id="ck" width="8" height="8" patternUnits="userSpaceOnUse">
+        <pattern id={pid} width="8" height="8" patternUnits="userSpaceOnUse">
           <rect width="8" height="8" fill="#F5C842" />
           <rect y="3" width="8" height="2" fill="#E0A92A" /><rect x="3" width="2" height="8" fill="#E0A92A" />
           <rect y="3.7" width="8" height=".6" fill="#2B2A4A" /><rect x="3.7" width=".6" height="8" fill="#2B2A4A" />
@@ -83,11 +84,11 @@ function CheckOutfit({ size = 40 }: { size?: number }) {
         </pattern>
       </defs>
       <path {...o} fill="none" d="M27.5 9a2.5 2.5 0 1 1 2.5 2.5V14M30 14 12 21h36z" />
-      <path {...o} fill="url(#ck)" d="M21 18l9 4 9-4 10 5 1 25-6 1-1-14v18H17V35l-1 14-6-1 1-25z" />
+      <path {...o} fill={`url(#${pid})`} d="M21 18l9 4 9-4 10 5 1 25-6 1-1-14v18H17V35l-1 14-6-1 1-25z" />
       <path {...o} fill="#F3ECFE" d="M26 21l4 15 4-15-4 1.5z" />
       <path {...o} fill="none" d="M21 18l5 3 4 15M39 18l-5 3-4 15" />
       <circle cx="30" cy="42" r="1.1" fill="#3B2A5E" /><circle cx="30" cy="47" r="1.1" fill="#3B2A5E" />
-      <path {...o} fill="url(#ck)" d="M18 58h24l7 26H11z" />
+      <path {...o} fill={`url(#${pid})`} d="M18 58h24l7 26H11z" />
       <path {...o} fill="none" d="M18 58h24M22 58l-3 26M26 58l-1.5 26M30 58v26M34 58l1.5 26M38 58l3 26" />
     </svg>
   );
@@ -427,6 +428,10 @@ export default function MixPage() {
                       ))}
                     </div>
                   )}
+                  <div className="mt-2 flex items-center gap-3 rounded-2xl p-2 md:hidden" style={{ backgroundImage: CHECK, backgroundSize: "36px 36px", border: "2px solid #3B2A5E" }}>
+                    <div className="grid place-items-center rounded-xl bg-[#F3ECFE] px-2 py-1" style={{ border: "2px solid #3B2A5E" }}><CheckOutfit size={64} /></div>
+                    <span className="rounded-xl bg-[#F3ECFE] px-3 py-1 text-lg text-[#3B2A5E]" style={{ ...SERIF, border: "2px solid #3B2A5E" }}>Totally a look</span>
+                  </div>
                 </div>
 
                 {/* -------- current look -------- */}
