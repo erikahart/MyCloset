@@ -14,16 +14,19 @@ export type ShopItem = {
   status: "resell" | "donate";
   image_path: string | null;
   created_at: string;
+  user_id: string;
 };
 
-const FIELDS = "id,title,category,subcategory,colors,brand,size,condition,shop_description,price,status,image_path,created_at";
+const FIELDS = "id,title,category,subcategory,colors,brand,size,condition,shop_description,price,status,image_path,created_at,user_id";
 
 /** Items on the public shop + which ones already have an active request. Uses the service role, selecting only public-safe columns. */
-export async function getShopItems(): Promise<{ items: ShopItem[]; held: Set<string>; error: string | null }> {
+export async function getShopItems(ownerId?: string): Promise<{ items: ShopItem[]; held: Set<string>; error: string | null }> {
   const held = new Set<string>();
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin.from("closet_items").select(FIELDS).in("status", ["resell", "donate"]).order("created_at", { ascending: false });
+    let q = admin.from("closet_items").select(FIELDS).in("status", ["resell", "donate"]);
+    if (ownerId) q = q.eq("user_id", ownerId);
+    const { data, error } = await q.order("created_at", { ascending: false });
     if (error) {
       console.error("shop items error", error);
       return { items: [], held, error: `${error.code ?? ""} ${error.message}`.trim() };

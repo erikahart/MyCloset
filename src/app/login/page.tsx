@@ -44,7 +44,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2 font-display text-2xl"><BrandMark size={36} /> My Closet</div>
         <h1 className="font-display text-3xl">{mode === "signin" ? "Welcome back" : "Set up your closet"}</h1>
-        <p className="mt-1 text-sm text-ink-muted">{mode === "signin" ? "Sign in to your closet." : "The first account created owns this closet."}</p>
+        <p className="mt-1 text-sm text-ink-muted">{mode === "signin" ? "Sign in to your closet." : "Got an invite? Sign up with the email you were invited with."}</p>
 
         <form onSubmit={submit} className="mt-6 space-y-3">
           {mode === "signup" && <Field label="Your name"><input className={inp} value={name} onChange={(e) => setName(e.target.value)} /></Field>}
@@ -59,7 +59,7 @@ export default function LoginPage() {
 
         <button onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); setInfo(null); }}
           className="mt-4 text-sm text-ink-muted underline underline-offset-4 hover:text-ink">
-          {mode === "signin" ? "First time? Create the owner account" : "Already set up? Sign in"}
+          {mode === "signin" ? "Invited? Create your closet" : "Already set up? Sign in"}
         </button>
       </div>
     </main>

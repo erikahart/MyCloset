@@ -23,7 +23,7 @@ function Brand() {
   );
 }
 
-export default function Sidebar({ name, pending }: { name: string; pending: number }) {
+export default function Sidebar({ name, pending, shopSlug }: { name: string; pending: number; shopSlug: string | null }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [path]);
@@ -50,7 +50,7 @@ export default function Sidebar({ name, pending }: { name: string; pending: numb
 
   const Footer = () => (
     <div className="border-t border-line p-3">
-      <a href="/shop" target="_blank" rel="noreferrer"
+      <a href={shopSlug ? `/shop?u=${encodeURIComponent(shopSlug)}` : "/shop"} target="_blank" rel="noreferrer"
         className="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink-soft hover:bg-paper-sunk">
         <ExternalLink size={17} /> View my shop
       </a>

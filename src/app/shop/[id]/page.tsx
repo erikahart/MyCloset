@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getShopItem } from "@/lib/shop";
-import { getShopInfo } from "@/lib/owner";
+import { getOwnerById, shopHref } from "@/lib/owner";
 import { money } from "@/lib/format";
 import { photoUrl } from "@/lib/closet";
 import ShopHeader from "@/components/ShopHeader";
@@ -15,16 +15,20 @@ export const fetchCache = "force-no-store";
 
 export default async function ShopItemPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [{ item, held }, { shopName, pickupInfo }] = await Promise.all([getShopItem(id), getShopInfo()]);
+  const { item, held } = await getShopItem(id);
   if (!item) notFound();
+  const owner = await getOwnerById(item.user_id);
+  const shopName = owner?.shop_name ?? "My Closet";
+  const pickupInfo = owner?.pickup_info ?? null;
+  const back = owner ? shopHref(owner) : "/shop";
   const url = photoUrl(item.image_path);
   const free = item.status === "donate";
 
   return (
     <main className="min-h-screen">
-      <ShopHeader shopName={shopName} />
+      <ShopHeader shopName={shopName} href={back} />
       <section className="mx-auto max-w-5xl px-6 py-8">
-        <Link href="/shop" className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink">
+        <Link href={back} className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink">
           <ArrowLeft size={16} /> Back to the shop
         </Link>
         <div className="grid gap-8 md:grid-cols-2">
